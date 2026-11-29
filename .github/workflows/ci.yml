@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: MIT
+# Tests und Lizenzprüfung bei jedem Push. Das Image (amd64 + arm64) wird nur auf Knopfdruck
+# (Actions → CI → Run workflow) oder bei einem Versions-Tag v* gebaut und nach GHCR geschoben,
+# zu einem Tag gibt es außerdem ein GitHub-Release. Neue Version: VERSION ändern, committen, Tag v<VERSION> pushen.
+name: CI
+
+on:
+  push:
+    branches: [master, "claude/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Image bauen und nach GHCR schieben"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Formatierung
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then echo "Nicht mit gofmt formatiert:"; echo "$unformatted"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: Tests
+        run: go test -race -timeout 10m ./...
+      - name: Lizenzen
+        run: go run ./cmd/lizenzen
+      - name: Bauen (linux/amd64, linux/arm64)
+        run: |
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -o /dev/null ./cmd/sfdockl
+          done
+
+  image:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.image)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/sfdockl
+          tags: |
+            type=semver,pattern={{version}}
+            type=ref,event=branch
+            type=sha,format=short
+      - name: Version
+        id: ver
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = tag ]; then
+            v="${GITHUB_REF_NAME#v}"
+            # Tag und Datei VERSION müssen zusammenpassen
+            [ "$v" = "$(cat VERSION)" ] || { echo "Tag $GITHUB_REF_NAME passt nicht zu VERSION $(cat VERSION)"; exit 1; }
+          else
+            v="$(cat VERSION)-${GITHUB_REF_NAME##*/}-${GITHUB_SHA::7}"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VERSION=${{ steps.ver.outputs.version }}
+            REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Zu jedem Versions-Tag ein GitHub-Release. Gibt es schon eins (von Hand mit eigenem Text), bleibt es.
+  release:
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/sfdockl
+        run: |
+          gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 && { echo "Release $TAG gibt es schon"; exit 0; }
+          gh release create "$TAG" -R "$REPO" --title "SFDockL ${TAG#v}" --generate-notes \
+            --notes "Docker: \`docker pull ${IMAGE,,}:${TAG#v}\` (auch \`:latest\`)"

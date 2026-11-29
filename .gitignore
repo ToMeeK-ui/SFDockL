@@ -1,0 +1,17 @@
+# SFDockL Laufzeit
+/backend/data/
+/backend/sfdockl
+/backend/sfdockl.exe
+*.db
+*.db-*
+secret.key
+
+# Nur für den NAS-Bau erzeugt (deploy/quelle-kopieren.sh)
+backend/vendor/
+
+# Demo-Umgebung für die Screenshots (tools/demo/record.py)
+/tools/demo/.work/
+__pycache__/
+
+# Windows-Explorer
+Thumbs.db

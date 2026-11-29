@@ -1,0 +1,10 @@
+# Nur backend/, LICENSE und THIRD_PARTY.md werden gebraucht
+*
+!backend/
+!LICENSE
+!THIRD_PARTY.md
+backend/data/
+backend/sfdockl
+backend/sfdockl.exe
+**/*.db
+**/secret.key

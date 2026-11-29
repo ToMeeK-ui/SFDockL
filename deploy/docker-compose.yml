@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MIT
+# Beispiel für SFDockL. Pfade links an das eigene System anpassen.
+# Anleitung: docs/de/docker-compose.md (English: docs/en/installation.md)
+#
+# Ein Mount für alles: Arbeitsordner, Ziel und die Ordner der Kategorien liegen im
+# Medienordner /media. Dann ist das Verschieben fertiger Downloads ein sofortiges
+# Umbenennen. Zwischen verschiedenen Mounts wird kopiert – das geht auch, dauert aber länger.
+#
+# Erster Start: gleich http://<host>:3001 öffnen und den Zugang anlegen – bis dahin ist
+# die Einrichtung für jeden offen, der die Seite erreicht. Alle weiteren Einstellungen
+# (Ordner, Verbindungen, Entpacken, Einsortieren …) gibt es in der Oberfläche.
+
+services:
+  sfdockl:
+    image: ghcr.io/tomeek-ui/sfdockl:latest   # oder fest, z. B. :0.1.16 (siehe Releases)
+    # Selbst bauen statt ziehen (Kontext = Repo-Wurzel): image: oben durch diese Zeilen ersetzen
+    # build:
+    #   context: ..
+    #   args:
+    #     VERSION: "0.1.16"                # Inhalt der Datei VERSION
+    # image: sfdockl:lokal
+    container_name: sfdockl
+    restart: unless-stopped
+    user: "1026:100"            # Benutzer:Gruppe, denen die Ordner gehören (z. B. Synology: id <name>)
+    ports:
+      - "3001:3001"
+    environment:
+      TZ: Europe/Berlin
+      # Nur beim allerersten Start (danach zählt die Oberfläche):
+      SFDOCKL_WORK_DIR: /media/Download/.sfdockl
+      SFDOCKL_TARGET_DIR: /media/Download
+      # SFDOCKL_WATCH_DIR: /sfdl
+      # SFDOCKL_MEDIA_DIR: /media
+      # SFDOCKL_SFDL_PASSWORDS: |           # je Zeile ein Passwort
+      #   mein-passwort
+      # SFDOCKL_SFDL_PASSWORDS_FILE: /config/sfdl-passwoerter.txt
+    volumes:
+      - ./config:/config                    # Datenbank und Schlüssel – mitsichern!
+      - ./sfdl:/sfdl                        # Eingangsordner: hier abgelegte SFDL starten automatisch
+      - /volume1/Medien:/media              # Medienordner: Arbeitsordner, Ziel, Kategorien
+    dns:                                    # optional, wenn xREL/TMDB/Telegram nicht erreichbar sind
+      - 9.9.9.9
+      - 1.1.1.1
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
