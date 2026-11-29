@@ -1,0 +1,628 @@
+**English** · [Deutsch](../de/handbuch.md)
+
+# User guide
+
+SFDockL downloads the files from SFDL files via FTP, verifies and extracts them, cleans up and puts the result into a folder of your choice, sorted by category if you like.
+Everything runs in the browser, on your phone too. SFDockL is installed with Docker, see [Installation](installation.md).
+
+- [First start](#first-start)
+- [The interface](#the-interface)
+- [Adding SFDL files](#adding-sfdl-files)
+- [The queue](#the-queue)
+- [Details of a download](#details-of-a-download)
+- [What happens to a download](#what-happens-to-a-download)
+- [Sorting into categories](#sorting-into-categories)
+- [History and statistics](#history-and-statistics)
+- [Speedreport](#speedreport)
+- [Creating SFDL files](#creating-sfdl-files)
+- [Notifications](#notifications)
+- [SFDL passwords](#sfdl-passwords)
+- [API keys](#api-keys)
+- [Settings](#settings)
+- [Log](#log)
+- [On your phone](#on-your-phone)
+- [Privacy](#privacy)
+
+## First start
+
+On the first visit you create your account.
+
+![Setup](../bilder/en/setup.png)
+
+| Field | Meaning |
+|---|---|
+| User | name for signing in |
+| Password | at least 8 characters, entered twice |
+| SFDL passwords | optional, one password per line. They open encrypted SFDL files. |
+
+After that you are signed in and land in the queue. By default you stay signed in for 30 days.
+You change your password later under **Settings → System → Account**.
+
+> Until the first account exists, anyone who can reach SFDockL can create it. Set it up right after the first start and do not expose it to the internet before.
+
+## The interface
+
+![Queue](../bilder/en/queue.png)
+
+At the top you always see:
+
+- **Speed**: current total speed of all downloads
+- **active**: downloads running right now
+- **in the list**: all entries in the queue
+- **Pause all** / **Resume all**: pauses the whole queue. Running downloads stop, nothing new starts.
+- **Add SFDL**: choose files and upload them
+- arrow on the far right: sign out
+
+Below that are the pages **Queue**, **History**, **Create** and **Settings**.
+The settings have a sidebar with four groups: **Downloads**, **Post-processing**, **Services** and **System**. The group of the current page is open.
+
+All numbers update live, without reloading the page.
+
+## Adding SFDL files
+
+There are three ways:
+
+1. **Drag and drop**: drag one or more SFDL files anywhere onto the page. You can also paste copied SFDL files with `Ctrl+V`.
+2. **Add SFDL**: button at the top right, choose files (up to 50 at once).
+3. **Watch folder**: put SFDL files into the watch folder (`/sfdl` inside the container, on the host the folder from your compose file). SFDockL looks every ten seconds.
+   - Accepted files move to `done/` (or are deleted, depending on the setting).
+   - Files that cannot be opened (no matching password, broken, too large) move to `failed/`.
+   - The subfolder names are set under **Settings → Folders → Subfolders**: `done/` and `failed/`, or the German `erledigt/` and `fehler/`. Setting up SFDockL in English picks the English names.
+   - Duplicate or already downloaded SFDL files are skipped.
+
+Scripts, browser extensions or automations can also submit SFDL files via the [API](api.md).
+
+### What is checked when adding
+
+| Message | Meaning |
+|---|---|
+| no matching password | None of the saved SFDL passwords opens the file. Add the password under **Settings → SFDL passwords** and add the file again. |
+| is not a valid SFDL | The file is not an SFDL or it is damaged. |
+| is already in the list | The same file was accepted before, it is in the queue or in the history (can be turned off: **Settings → Downloads → Same SFDL again**). |
+| was downloaded before | A download with the same name is marked as finished in the history. Default: download anyway, but with a note. |
+| is too large | The file is larger than **Settings → Security → Largest SFDL** (default 4 MB). |
+
+SFDockL remembers which password fits which uploader and tries that one first next time.
+
+## The queue
+
+Every entry shows status, name, progress bar and below it the amount downloaded, speed, time left, connections and files.
+
+| Status | Meaning |
+|---|---|
+| Queued | waiting in line, starts as soon as a slot is free |
+| Listing | fetching the file list from the server |
+| Downloading | downloading files |
+| Verifying | comparing checksums |
+| Extracting | extracting archives |
+| Cleaning up | deleting what is not needed |
+| Moving | putting the result into the target |
+| To review | finished, but waits for you to pick a category, see [To review](#to-review) |
+| Paused | paused by you |
+| Retry at HH:MM | an error that can go away on its own (server full, connection lost, not enough space). SFDockL tries again at the given time. |
+
+The buttons on the right of every entry:
+
+- **Move up / Move down**: change the order. Downloads at the top start first.
+- **Pause** / **Resume**: pause a single download. What is downloaded stays, it continues at the same place later.
+- **Try now**: with “Retry at …”, do not wait but try right away.
+- **Cancel**: asks first (“Cancel download” or “Keep downloading”). If you want, the partial files in the work folder are deleted.
+- The arrow on the left opens the file list.
+
+Below the name, small labels give more information:
+
+- **Flag**: the language of the release, taken from its name (e.g. `German`, `French`). Names without a language word count as English, as is common in the scene. The flags come from [Twemoji](https://github.com/twitter/twemoji).
+- **Category**: with sorting turned on, a list of your categories. “Automatic” lets SFDockL decide, any other entry fixes the category for this download. When the category's **Type** says `movie` or `tv`, movie/series is set along with it.
+- **Movie / Series**: with sorting turned off, a chip instead of the category. A click switches between movie and series, “?” means not known yet.
+- **Plex**: with the Plex check turned on, a hint like “Already in Plex (1080p)”, “Better than in Plex (720p → 1080p)” or “Series in Plex, episode missing”. Only a hint, nothing is held back.
+
+How many downloads run at the same time and with how many connections is set under **Settings → Downloads**.
+
+## Details of a download
+
+A click on the name opens the details.
+
+![Details of a running download](../bilder/en/details-running.png)
+
+**Overview**: size, files, server (only as an ID like `#12ca17`, never the real address), source (uploaded, pasted, watch folder, API, created), uploader, description from the SFDL and timestamps.
+
+**Edit**:
+
+| Field | Meaning |
+|---|---|
+| Name | name of the target folder |
+| Category | the category for sorting, also searchable in the history |
+| Priority | Very high to Very low. Higher priority starts first, with equal priority the order of the list counts. |
+| Own target | a different target folder just for this download, e.g. `/movies`. Empty = default target or the category's target. The folder must be mounted into the container. |
+
+**Files**: untick files to skip them (e.g. a sample or a second audio track).
+
+**Log**: everything that happened to this download.
+
+![Log of a download](../bilder/en/details-log.png)
+
+Close the details with `Esc` or the cross at the top right.
+
+## What happens to a download
+
+1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected.
+2. **Downloading**: several connections in parallel, interrupted files are resumed. Free space is checked first.
+3. **Verifying**: checksums from the SFDL or from SFV files are compared. Broken files are downloaded again (default: up to twice).
+4. **Extracting**: RAR (multi-part and RAR5 too), ZIP and 7z, optionally archives inside archives. No external program is needed.
+5. **Cleaning up**: files from the block list (e.g. `*.exe`) are deleted, optionally also SFV, NFO and URL files and samples. Empty folders are removed, permissions set.
+6. **Moving**: with sorting turned on, SFDockL first picks the category and with it the target folder, see [Sorting into categories](#sorting-into-categories). The finished folder goes into the target. If a folder with the same name is already there, nothing is overwritten. The new folder is then called e.g. `Name (2)`.
+
+If SFDockL is restarted in the middle (update, power cut), it continues at the saved step.
+
+A download that failed because the server was full or unreachable is started again later on its own (default: after 30 minutes, up to 3 times, **Settings → Connection**).
+
+## Sorting into categories
+
+With sorting, finished downloads go into subfolders of a media folder, e.g. `/media/Movies` or `/media/Series`. It is turned on by default and set up under **Settings → Post-processing → Sorting**.
+
+![Sorting settings](../bilder/en/settings-sort.png)
+
+- **Media folder** (default `/media`): the category targets live below it. If the folder is missing, everything goes to the normal target folder. Mount it in your compose file.
+- Downloads without a matching category go to the normal target (`/downloads`), or wait in [To review](#to-review).
+
+### Categories
+
+The categories are listed below the settings. The first matching category from the top wins, so put the specific ones (e.g. anime series) above the general ones (e.g. series). The arrows change the order. SFDockL comes with a set of categories you can rename, change or delete.
+
+| Field | Meaning |
+|---|---|
+| Name | shown in the queue and history |
+| Target | subfolder of the media folder or an absolute path. Empty = normal target folder |
+| Name contains | one word per line, one of them must be in the release name |
+| and also | and one of these lines as well |
+| but not | none of these lines |
+| Uploader | uploader from the SFDL |
+| File type | main extension of the download, e.g. `mkv` or `mp3` |
+| Type (xREL/TMDB) | e.g. `movie` or `tv`. Used when no rule matches: the type from xREL first, then from TMDB. |
+| Learned uploaders | one per line, they match on their own and before all rules. Filled via “Use as rule”. |
+| Priority | downloads in this category move up or down in the queue |
+| Don't extract | archives stay as they are |
+| Add paused | when the category already matches on adding (name or uploader) |
+| NFO from TMDB | saves `movie.nfo` or `tvshow.nfo` with poster and fanart for Kodi or Jellyfin, needs the TMDB key |
+
+Words match as whole words and ignore case. A line in slashes is a regular expression, e.g. `/\bS\d{1,2}E\d{1,3}\b/` for episodes. All filled fields must match, within a field one line is enough. A category without any rule is only chosen by hand (shown as “manual only”).
+
+**Preview** shows how the last 20 finished downloads would be sorted with the rules as they are right now, before you save.
+
+### xREL and TMDB
+
+- **xREL** (on by default): SFDockL sends only the release name to xREL and gets the type (movie, series …), title and rating. It helps when no rule matches.
+- **TMDB** (with your own API key): SFDockL looks up the title (only the IMDb ID, or title and year). It brings posters to choose from in “To review”, helps with movie or series and writes the NFO files. Key: themoviedb.org → Settings → API. *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+
+### To review
+
+**To review** decides when a download waits for you before it is moved:
+
+- **When no category matches or the TMDB title is uncertain** (default)
+- **Always**
+- **Never**: without a category, the download goes to the normal target
+
+A waiting download stays in the queue with the status “To review”. Its files stay in the work folder until you sort it.
+
+![To review](../bilder/en/review.png)
+
+- With TMDB, possible titles are shown as posters. Tap the right one, or “None of these”. The category follows the title's type.
+- Choose the category and click **Sort**.
+- With [Telegram](#telegram), you can sort from your phone with one tap.
+
+### Re-sorting
+
+In the history, the category list next to a finished download moves its files to another category right away, also in the details under **Re-sort**.
+If the new target is on another drive, the files are copied: SFDockL asks first and shows the size. Copying runs in the background, you can close the window.
+
+After sorting by hand, SFDockL offers **Use as rule**: downloads from this uploader then always go into this category (field “Learned uploaders”).
+
+### Plex check
+
+**Settings → Post-processing → Sorting → Plex check** shows in the queue whether a movie or an episode is already in your Plex and in which resolution. SFDockL only talks to your own Plex server, nothing goes to plex.tv.
+
+- **Plex address**: e.g. `http://192.168.1.10:32400`
+- **Plex token**: in Plex Web on a title “…” → “Get Info” → “View XML”, it is at the end of the address. Stored encrypted. If you change the address, enter the token again.
+
+## History and statistics
+
+![History](../bilder/en/history.png)
+
+At the top, the statistics for the chosen period:
+
+- **done**: number of finished downloads
+- **downloaded**: total amount
+- **speed (median)**: the typical speed of the finished downloads (pure download time)
+- **errors**: failed downloads
+- bars: amount downloaded in each of the last 12 months
+
+Below that the list with **search** (name, uploader, category) and the filters **Status** (All, Done, Errors, Canceled) and **Period**. “Load more” at the bottom loads older entries.
+With sorting turned on, every finished download has the category list for [re-sorting](#re-sorting).
+
+A click on an entry opens the details with speedreport and log. Failed downloads have **Try again** and **Remove** there.
+
+![Failed download](../bilder/en/failed.png)
+
+What the error messages mean and what you can do is in the [questions and answers](faq.md#error-messages).
+
+How long the history is kept is set under **Settings → Log** (default 365 days).
+
+## Speedreport
+
+After every finished download, SFDockL creates a short report with size, download time and speed, for example as a thank-you in a forum.
+
+![Speedreport in the details](../bilder/en/speedreport.png)
+
+- **Copy** puts the text on the clipboard, **Download** saves it as a file.
+- In the history, the speedreport can also be downloaded right from the entry.
+- If you want, it is placed as `speedreport.txt` in the folder of the download.
+- Server and credentials are never in it.
+
+Look and content are set under **Settings → Post-processing → Speedreport**:
+
+![Speedreport settings](../bilder/en/settings-speedreport.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Put speedreport.txt next to the files | on | for folders as `speedreport.txt`, for a single file as `<file>.speedreport.txt` next to it. Existing files are never overwritten. |
+| Short version in the download log | on | one line in the log of the download |
+| Format | BBCode for forums | BBCode (bold, italic, small) or plain text |
+| Report language | English if set up in English, otherwise German | language of the default template and the default thank-you line, numbers and dates in the format of that language. Your own templates and thank-you lines stay as they are. |
+| Your name | empty | placeholder `{user}` |
+| Thank-you line | “Many thanks to {uploader} for sharing!” | placeholder `{thanks}`, `{uploader}` in it is replaced. The unchanged default line follows the report language. Empty = no line. |
+| Line | empty | e.g. “1000/50 fibre”, placeholder `{connection}` |
+| Comment | empty | placeholder `{comment}` |
+| Custom template | empty = default | your own layout with placeholders |
+
+Placeholders for your own template:
+
+| Placeholder | Content | Example |
+|---|---|---|
+| `{name}` | name of the download | Dad.Builds.The.Flatpack.Wardrobe.Extended.Cut.2023.1080p.HomeVideo |
+| `{uploader}` | uploader from the SFDL | Uncle |
+| `{files}` | number of files | 4 |
+| `{size}` | total size | 189 MB |
+| `{loaded}` | actually transferred (without resumed parts) | 189 MB |
+| `{time}` | pure download time | 49 s |
+| `{total_time}` | total time including verifying and extracting | 1 min 12 s |
+| `{speed}` | average speed | 3.8 MB/s |
+| `{speed_mbit}` | average speed in Mbit/s | 30.8 Mbit/s |
+| `{connections}` | highest number of simultaneous connections | 3 |
+| `{user}`, `{connection}`, `{comment}`, `{thanks}` | from the fields above | |
+| `{date}` | time of completion | 09/20/2026 11:06 PM |
+| `{version}` | version of SFDockL | 1.0.0 |
+| `{filelist}` | the files, one per line | |
+
+Lines in which all placeholders are empty are dropped. Without a line there is no empty “Line:” row.
+Sizes follow **Settings → Appearance → Sizes** (MB or MiB).
+
+## Creating SFDL files
+
+On the page **Create** you make SFDL files yourself, for example to share folders of your own FTP server.
+
+![Create SFDL](../bilder/en/create.png)
+
+1. **Connection**: choose a saved connection or create a new one. You can also paste an address like `ftp://user:password@server:21/folder` and the fields fill in. Under **Advanced**: encryption (none, TLS explicit, SSL implicit), data channel, character set, listing method and connections.
+2. **Connect** and browse the server. Select folders or files and add them as a package:
+   - **As folder**: the loader lists the content itself when downloading (like most SFDL files).
+   - **As file list**: folders are scanned now, every file goes into the SFDL with its size.
+3. **SFDL**: description (also the file name), uploader, encryption and password. Empty password = the public default password of the format. **Leave out** takes patterns like `*.nfo` for file lists.
+4. **Download** saves the SFDL file, **Add to queue** starts it right away.
+
+The defaults for uploader, encryption, password and connections are under **Settings → Services → Create SFDL**. A custom password is added to your SFDL passwords when the file is queued.
+Saved connections are stored encrypted, their password is never shown again.
+
+## Notifications
+
+### In the browser
+
+While SFDockL is open in a background tab, the browser shows a notification on done, failed and “To review”, optionally with a short tone (**Settings → System → Appearance**). The browser asks for permission once.
+
+### Home Assistant (MQTT)
+
+**Settings → Services → Notifications → Home Assistant (MQTT)** connects SFDockL to a broker such as Mosquitto. With **Home Assistant discovery**, SFDockL appears in Home Assistant on its own as a device with:
+
+- sensors: status, speed, running, in queue, to review, current download, progress, free space
+- buttons: pause all, resume
+- a number for the speed limit (KB/s)
+- an event (`done`, `failed`, `review`) for your automations
+
+Topics below the base (default `sfdockl`):
+
+| Topic | Content |
+|---|---|
+| `sfdockl/state` | current status as JSON (retained) |
+| `sfdockl/event` | one message per event |
+| `sfdockl/cmd` | send `pause` or `resume` |
+| `sfdockl/limit/set` | send the speed limit in KB/s, `0` = unlimited |
+| `sfdockl/availability` | `online` or `offline` |
+
+**TLS** encrypts the connection (usually port 8883). **Via proxy** connects through the SOCKS5 proxy from **Settings → Connection**. The status at the top of the page shows whether the connection works.
+
+### Webhook
+
+A **Webhook** address (e.g. from n8n) receives a `POST` with JSON on done, error and “To review”:
+
+```json
+{
+  "event": "done",
+  "job": {"event_type": "done", "id": 42, "name": "Release.Name", "category": "Movies", "size": 1234567890, "uploader": "Uncle"},
+  "version": "1.0.0"
+}
+```
+
+`error` is added on failures. Only names, sizes and categories are sent, never servers or credentials.
+
+### Telegram
+
+With your own Telegram bot you get messages on your phone. On “To review” the message has one button per category, one tap sorts the download.
+
+1. Open **@BotFather** in Telegram, send `/newbot`, choose a name and a user name ending in `bot`.
+2. Enter the token as **Bot token**, turn on **Telegram** and save. The top shows “connected as @…”.
+3. Write to your bot, e.g. `/start`. It replies with your chat ID.
+4. Enter the chat ID under **Allowed chat IDs** and save. Several IDs are separated by spaces or commas. For a group, add the bot to the group and send `/start` there.
+5. Send `/status` to the bot as a test.
+
+Choose what you are told about: **On “To review” (with buttons)**, **When finished**, **On errors**. Only allowed chats can trigger anything.
+Use a bot of its own: a bot that n8n or another program already uses via webhook cannot be used by SFDockL at the same time; the status then says so.
+
+**Test** next to MQTT, webhook, Telegram and Plex checks the settings right away, before you save.
+
+## SFDL passwords
+
+**Settings → Downloads → SFDL passwords**
+
+![SFDL passwords](../bilder/en/passwords.png)
+
+These are the passwords that open SFDL files. They are encrypted in the database and only shown shortened.
+
+- **Add**: password and optionally a note (e.g. where it came from).
+- **Paste list**: many passwords at once, one per line. Duplicates are skipped, lines starting with `#` are ignored.
+- **Show**: show the passwords in plain text and hide them again.
+- **Move up / Move down**: the ones at the top are tried first.
+- Every password shows how often it matched and when it last did.
+
+## API keys
+
+**Settings → System → API keys**
+
+![API keys](../bilder/en/api-keys.png)
+
+API keys give programs access without signing in, e.g. a phone shortcut, a browser extension or Home Assistant.
+
+| Permission | May |
+|---|---|
+| Upload only | submit SFDL files |
+| Control | also see and operate the queue (pause, resume, cancel, order) |
+
+Settings, passwords and the API keys themselves can never be reached with a key.
+
+The full key is shown **only once**, right after it is created. After that you only see the beginning (`sfd_Nzqx…`) and when it was created and last used.
+A deleted key stops working immediately. How programs use the key is described in the [API documentation](api.md).
+
+## Settings
+
+All settings are changed in the interface and take effect immediately, no restart needed. Invalid values are marked in red and not saved. Rarely needed settings are behind **Advanced** on each page; settings that depend on a switch only appear when it is on.
+
+### Downloads
+
+#### Folders
+
+![Folder settings](../bilder/en/settings-paths.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Use the watch folder | on | start SFDL files in the watch folder automatically |
+| Watch folder | `/sfdl` | |
+| Check every | 10 s | time between two looks into the folder |
+| Processed SFDL | Move to a subfolder | or delete |
+| Subfolders | done / failed if set up in English, otherwise erledigt / fehler | If only the folders with the other names exist, SFDockL keeps using those. |
+| Work folder | `/downloads/.sfdockl` | unfinished downloads. Best on the same volume as the target, then moving is an instant rename. |
+| Target for finished downloads | `/downloads` | every download gets its own folder here |
+| Copy the SFDL to the target | off | puts the SFDL file next to the finished files. It contains the server access data. |
+
+All paths are paths **inside the container**. After saving, SFDockL checks whether the folders are writable and shows the result.
+
+#### Downloads
+
+![Download settings](../bilder/en/settings-downloads.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Simultaneous downloads | 2 | |
+| Connections in total | 6 | across all downloads |
+| Connections per download | 3 | |
+| Connections per server | 0 | across all downloads from the same server, 0 = unlimited; many servers allow only 2–3 logins |
+| Stick to the SFDL's limits | on | keep to the maximum number of connections from the SFDL |
+| Don't download | empty | one pattern per line, e.g. `*sample*` or `*.nfo`. Matches file and folder names, matches are deselected. The patterns from “Also delete” apply as well. |
+| Existing files | Resume | or download again or skip |
+| Same SFDL again | Reject | accept the same file a second time? |
+| Downloaded before | Download, but warn | same name finished in the history: warn, reject or download without notice |
+| Add new downloads paused | off | handy for deselecting files or changing the target first |
+| Delete partial files when canceling | off | preselection in the cancel question |
+| Check free space before downloading | on | if there is not enough space, the download waits and tries again later |
+| Leave at least this much free | 1024 MB | this much should still be free after downloading |
+
+For the space check, SFDockL counts what is still to be downloaded. Extracting also needs the total size, and if the target is on another drive, there as well.
+
+On the same page, **Verify**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Verify after downloading | on | checksums (CRC32, MD5, SHA1, SHA256) from the SFDL, otherwise from SFV files |
+| Re-download bad files | 2 | how often a file with a wrong checksum is downloaded again, after that the error “Checksum mismatch”. 0 = never. |
+
+Files without a checksum are skipped. Extracting checks the CRC in RAR archives anyway.
+
+#### Connection
+
+![Connection settings](../bilder/en/settings-connection.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Restart failed downloads later | on | only when the server was full or unreachable |
+| Restart after | 30 min | |
+| Restart this often | 3 | |
+| Timeout | 20 s | for connecting and for answers from the server |
+| Stalled after | 60 s | a connection without data for this long counts as stalled and is rebuilt |
+| Attempts per download | 10 | after that the download counts as failed. 0 = unlimited while the server is full. |
+| First pause | 30 s | wait after the first error, doubles with every further one |
+| Longest pause | 900 s | upper limit for the wait |
+| Pause when the server is full | 120 s | wait when the server takes no more users |
+| Disable EPSV | off | only needed for some old servers |
+| Verify TLS certificates | off | check the server certificate with FTPS. Many servers use self-signed certificates. |
+| Proxy | empty | `socks5://user:password@host:port`, used for FTP and optionally for MQTT and Telegram |
+
+On the same page, **Speed**: **At most** limits the total speed in KB/s, 0 = unlimited.
+
+#### SFDL passwords
+
+See [SFDL passwords](#sfdl-passwords).
+
+### Post-processing
+
+#### Files
+
+![File settings](../bilder/en/settings-files.png)
+
+**Extract**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Extract automatically | on | RAR (multi-part and RAR5 too), ZIP, 7z |
+| Delete archives afterwards | on | only after extracting successfully |
+| Extract archives inside archives | on | e.g. a ZIP inside a RAR |
+| Archive passwords | empty | for password-protected archives, one per line |
+
+**Clean up**:
+
+| Setting | Default |
+|---|---|
+| Delete SFV files | off |
+| Delete NFO files | off |
+| Delete URL shortcuts | off |
+| Delete samples | off |
+| Remove empty folders | on |
+| Also delete | `*.exe`, `*.scr`, `*.bat`, `*.cmd`, `*.lnk`, `*.vbs`, `img001.exe`, `info.zip` |
+| File permissions | `0664` |
+| Folder permissions | `0775` |
+
+“Also delete” takes one pattern per line (`*` stands for any characters). Every deleted file is listed in the log.
+The permissions make sure that e.g. a media server can read the files. Empty leaves the permissions unchanged.
+
+#### Sorting
+
+See [Sorting into categories](#sorting-into-categories).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Sort automatically | on | |
+| Media folder | `/media` | category targets live below it |
+| To review | when no category matches or the TMDB title is unsure | or always, or never |
+| Ask xREL | on | only the release name is sent |
+| xREL fallback address | off | `api-alternate.xrel.top`, in case `api.xrel.to` cannot be reached |
+| TMDB API key | empty | without a key TMDB is off |
+| Check against Plex | off | with Plex address and Plex token |
+
+#### Speedreport
+
+See [Speedreport](#speedreport).
+
+### Services
+
+#### Notifications
+
+See [Notifications](#notifications).
+
+![Notification settings](../bilder/en/settings-notify.png)
+
+#### Create SFDL
+
+Defaults for the page [Create](#creating-sfdl-files): uploader, encrypt (on), password (empty = default password), connections per download (3) and leave out.
+
+### System
+
+#### Appearance
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Color scheme | Same as device | Dark, Light or automatic |
+| Language | Same as browser | Deutsch or English. “Same as browser” picks German if the browser speaks German, otherwise English. The choice also applies to sign-in and setup in this browser. |
+| Sizes | MB, GB (1000) | or MiB, GiB (1024), for the interface, the download log and the speedreport |
+| Browser notification | on | see [In the browser](#in-the-browser) |
+| With sound | off | high tone for done and “To review”, low tone for errors |
+
+**Back up and transfer**: **Export** saves all settings including categories as a file, **Import** loads such a file. Passwords, tokens and keys are not in the file; on import the stored ones are kept.
+
+#### Security
+
+![Security settings](../bilder/en/settings-security.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Stay signed in | 30 days | |
+| Sign-in attempts per minute | 10 | after that the address is locked out for a short time |
+| Sign in via HTTPS only | off | turn on behind a reverse proxy with HTTPS |
+| Trust proxy address | off | use `X-Forwarded-For` for the lockout, only behind your own proxy |
+| Largest SFDL | 4096 KB | |
+
+More in the [installation guide](installation.md#behind-a-reverse-proxy).
+
+#### Account
+
+Shows who you are signed in as and changes your password. Changing it signs out all other sessions.
+
+#### API keys
+
+See [API keys](#api-keys).
+
+#### Log
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Keep history | 365 days | older entries are deleted. 0 = forever. |
+| Container output | Normal | how detailed `docker logs` is (Normal, Detailed, Warnings only) |
+
+Below that the log file, see [Log](#log).
+
+#### About
+
+Version, license, the external services SFDockL can use (TMDB, xREL, Plex) and thanks. The license texts of the libraries used can be opened there.
+
+## Log
+
+**Settings → System → Log** shows the last lines of the log file, always detailed – even when the container output is set to “Normal”. The log is always in English.
+
+![Log](../bilder/en/settings-log.png)
+
+- Choose the number of lines, **Details** shows or hides the detailed lines (HTTP requests, FTP commands).
+- **Refresh** reads again, **Download** saves the file.
+- Server, port, user, password and folders from the SFDL files are redacted. You can share the log when you need help.
+
+## On your phone
+
+The interface adapts to small screens. Everything that works on the PC also works on the phone.
+
+| Queue | History |
+|---|---|
+| ![Queue on the phone](../bilder/en/phone-queue.png) | ![History on the phone](../bilder/en/phone-history.png) |
+
+Tip: in the browser, choose “Add to Home Screen”, then SFDockL is one tap away.
+
+## Privacy
+
+SFDL files encrypt the credentials for the FTP server. SFDockL keeps these details secret:
+
+- Server/IP, port, user, password and the folder on the server appear **nowhere in plain text**: not in the interface, not in the log, not in error messages, not in the speedreport, not in notifications, not in API responses.
+- The server is only shown as an ID (e.g. `#12ca17`), so you can recognise downloads from the same server.
+- In messages these details are replaced by `••••`. Only the file names stay visible, e.g. `••••/movie.part01.rar`.
+- They are stored encrypted in the database, the key is in `/config/secret.key`. The same applies to the Plex token, MQTT password, Telegram token and saved connections.
+
+External services are only used when you turn them on, and they get as little as possible:
+
+| Service | Gets |
+|---|---|
+| xREL | the release name |
+| TMDB | the IMDb ID, or title and year; posters are loaded from `image.tmdb.org` by your browser |
+| Plex | only your own server, nothing goes to plex.tv |
+| Telegram, webhook, MQTT | name, size, category and uploader of a download |

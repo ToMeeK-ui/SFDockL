@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 400" width="1360" height="400">
+  <rect width="1360" height="400" rx="40" fill="#0B1524"/>
+  <svg x="40" y="40" width="320" height="320" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16263F"/><stop offset="1" stop-color="#0B1524"/>
+    </linearGradient>
+    <linearGradient id="box" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22D3C0"/><stop offset="1" stop-color="#0E8C9C"/>
+    </linearGradient>
+    <linearGradient id="arrow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD27A"/><stop offset="1" stop-color="#FF9F2E"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- L-Dock -->
+  <path d="M94 132 V398 H432" fill="none" stroke="#E8EEF6" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Container -->
+  <rect x="134" y="198" width="282" height="164" rx="16" fill="url(#box)"/>
+  <rect x="134" y="198" width="282" height="18" rx="9" fill="#0A6E7C" opacity=".55"/>
+  <rect x="134" y="344" width="282" height="18" rx="9" fill="#0A6E7C" opacity=".55"/>
+  <g stroke="#0A6E7C" stroke-width="9" stroke-linecap="round" opacity=".7">
+    <line x1="168" y1="234" x2="168" y2="326"/><line x1="198" y1="234" x2="198" y2="326"/>
+    <line x1="228" y1="234" x2="228" y2="326"/><line x1="322" y1="234" x2="322" y2="326"/>
+    <line x1="352" y1="234" x2="352" y2="326"/><line x1="382" y1="234" x2="382" y2="326"/>
+  </g>
+  <!-- Download-Pfeil -->
+  <path d="M275 78 V246 M215 214 L275 284 L335 214" fill="none" stroke="#0F1C2E" stroke-width="66" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M275 78 V246 M215 214 L275 284 L335 214" fill="none" stroke="url(#arrow)" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <text x="400" y="240" font-family="Inter Display, Inter, sans-serif" font-weight="800" font-size="168" letter-spacing="-4">
+    <tspan fill="#E8EEF6">SF</tspan><tspan fill="#22D3C0">Dock</tspan><tspan fill="#FFB547">L</tspan>
+  </text>
+  <text x="406" y="306" font-family="Inter, sans-serif" font-weight="500" font-size="38" fill="#8A9BB3" letter-spacing="6">SFDL · DOCKER · LOADER</text>
+</svg>

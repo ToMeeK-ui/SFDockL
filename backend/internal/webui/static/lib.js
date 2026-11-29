@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: MIT
+// Kleine Hilfen: sicheres HTML, Formatierung, API-Aufrufe, Meldungen, Rückfragen.
+
+import { t, has, locale } from "./i18n.js";
+
+const RAW = Symbol("raw");
+
+/** raw markiert vertrauenswürdiges HTML, das nicht maskiert wird. */
+export const raw = (s) => ({ [RAW]: String(s) });
+
+export function esc(v) {
+  return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function part(v) {
+  if (v == null || v === false) return "";
+  if (Array.isArray(v)) return v.map(part).join("");
+  if (typeof v === "object" && RAW in v) return v[RAW];
+  return esc(v);
+}
+
+/** html`…` baut HTML; alle eingesetzten Werte werden maskiert, außer raw(…) und verschachteltes html. */
+export function html(strings, ...vals) {
+  let out = strings[0];
+  vals.forEach((v, i) => { out += part(v) + strings[i + 1]; });
+  return raw(out);
+}
+
+/** th setzt vars in den Text zu key ein; der Text wird maskiert, die Werte wie bei html`…`. */
+export function th(key, vars = {}) {
+  return raw(t(key).split(/(\{\w+\})/).map((p) => {
+    const m = /^\{(\w+)\}$/.exec(p);
+    return m && m[1] in vars ? part(vars[m[1]]) : esc(p);
+  }).join(""));
+}
+
+export const str = (h) => h[RAW];
+export const icon = (name) => raw(`<svg><use href="#i-${name}"/></svg>`);
+
+export function $(sel, root = document) { return root.querySelector(sel); }
+export function $$(sel, root = document) { return [...root.querySelectorAll(sel)]; }
+
+export function mount(el, h) {
+  el.innerHTML = str(h);
+  bars(el);
+}
+
+/** bars setzt die Breite der Fortschrittsbalken (kein style-Attribut wegen CSP). */
+export function bars(root) {
+  for (const i of root.querySelectorAll("[data-p]")) i.style.width = Math.max(0, Math.min(100, +i.dataset.p)) + "%";
+  for (const i of root.querySelectorAll("[data-h]")) i.style.height = Math.max(0, Math.min(100, +i.dataset.h)) + "%";
+}
+
+// --- Formatierung (in der Sprache der Oberfläche) ---
+
+const nf1 = new Intl.NumberFormat(locale, { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const nf0 = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+
+// Größen dezimal (MB) oder binär (MiB), Einstellung general.units.
+let binary = false;
+export const setUnits = (u) => { binary = u === "binary"; };
+
+export function bytes(n) {
+  n = +n || 0;
+  const step = binary ? 1024 : 1000;
+  if (n < step) return nf0.format(n) + " B";
+  const u = binary ? ["KiB", "MiB", "GiB", "TiB"] : ["KB", "MB", "GB", "TB"];
+  let i = -1;
+  do { n /= step; i++; } while (n >= step && i < u.length - 1);
+  return (n < 100 ? nf1.format(n) : nf0.format(n)) + " " + u[i];
+}
+
+export const speed = (n) => bytes(n) + "/s";
+
+export function duration(s) {
+  s = Math.round(+s || 0);
+  if (s <= 0) return "–";
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min ${sec < 10 ? "0" : ""}${sec} s`;
+  return `${sec} s`;
+}
+
+const zero = (t) => !t || t.startsWith("0001-");
+const dtf = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" });
+const tf = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+export const dateTime = (t) => (zero(t) ? "–" : dtf.format(new Date(t)));
+export const time = (t) => (zero(t) ? "" : tf.format(new Date(t)));
+export const hhmm = (t) => (zero(t) ? "" : new Date(t).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }));
+export const isZero = zero;
+
+// --- Meldungen aus dem Backend ---
+
+// Werte mit diesen Namen sind Größe, Dauer in Sekunden, Datum (gleich wie im Go-Paket i18n).
+const SIZE = new Set(["size", "need", "reserve", "free", "loaded", "speed"]), DUR = new Set(["pause", "took"]), DATE = new Set(["date"]);
+const df = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+const nf = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+
+function refVal(k, v) {
+  if (v && typeof v === "object" && v.key) return refText(v, "");
+  if (SIZE.has(k)) return bytes(v);
+  if (DUR.has(k)) return duration(v);
+  if (DATE.has(k)) return zero(v) ? "–" : df.format(new Date(v));
+  return typeof v === "number" ? nf.format(v) : v;
+}
+
+/** refText übersetzt eine Meldung {key, args} aus dem Backend; ohne bekannten Schlüssel kommt fallback. */
+export function refText(r, fallback = "") {
+  if (!r?.key || !has(r.key)) return fallback ?? "";
+  const vars = {};
+  for (const [k, v] of Object.entries(r.args || {})) vars[k] = refVal(k, v);
+  return t(r.key, vars);
+}
+
+// --- API ---
+
+export const session = { csrf: "", onAuthLost: () => {} };
+
+export class ApiError extends Error {
+  constructor(status, body) {
+    super((body?.code && refText({ key: `err.${body.code}`, args: body.args })) || body?.error || t("common.error", { status }));
+    this.status = status;
+    this.body = body || {};
+  }
+}
+
+export async function api(method, path, body, opts = {}) {
+  const headers = {};
+  let data = body;
+  if (body !== undefined && !(body instanceof FormData) && typeof body !== "string") {
+    headers["Content-Type"] = "application/json";
+    data = JSON.stringify(body);
+  } else if (typeof body === "string") {
+    headers["Content-Type"] = opts.type || "text/plain";
+  }
+  if (session.csrf) headers["X-CSRF-Token"] = session.csrf;
+  const res = await fetch("/api/v1" + path, { method, headers, body: data, credentials: "same-origin" });
+  let out = null;
+  const ct = res.headers.get("Content-Type") || "";
+  if (ct.includes("application/json")) out = await res.json().catch(() => null);
+  if (res.status === 401 && !opts.noAuthRedirect) session.onAuthLost();
+  if (!res.ok && !opts.allowError) throw new ApiError(res.status, out);
+  return opts.allowError ? { status: res.status, body: out } : out;
+}
+
+// --- Meldungen ---
+
+export function toast(msg, kind = "ok", ms = 4200) {
+  const box = document.getElementById("toasts");
+  const el = document.createElement("div");
+  el.className = `toast glass ${kind}`;
+  el.innerHTML = str(html`${icon(kind === "bad" ? "alert" : kind === "warn" ? "alert" : "check")}<div>${msg}</div>`);
+  box.append(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+export function fail(e) {
+  toast(e?.message || String(e), "bad", 6000);
+}
+
+/** ask zeigt eine Rückfrage. Optional mit Kontrollkästchen; Ergebnis {ok, checked}.
+ *  cancel ist der Text des Knopfs, der nichts tut. Bei danger liegt der Fokus darauf. */
+export function ask({ title, text = "", ok = t("common.ok"), cancel = t("common.back"), danger = false, check = "" }) {
+  return new Promise((resolve) => {
+    const m = document.createElement("div");
+    m.className = "modal";
+    m.innerHTML = str(html`<div class="card glass" role="dialog" aria-modal="true">
+      <h1>${title}</h1>${text ? html`<p>${text}</p>` : ""}
+      ${check ? html`<label class="row"><input type="checkbox" id="ask-check"> ${check}</label>` : ""}
+      <div class="actions"><button data-v="0">${cancel}</button><button data-v="1" class="${danger ? "danger" : "primary"}">${ok}</button></div>
+    </div>`);
+    const done = (v) => { m.remove(); document.removeEventListener("keydown", key); resolve({ ok: v, checked: !!m.querySelector("#ask-check")?.checked }); };
+    const key = (e) => { if (e.key === "Escape") done(false); };
+    m.addEventListener("click", (e) => {
+      if (e.target === m) return done(false);
+      const b = e.target.closest("button[data-v]");
+      if (b) done(b.dataset.v === "1");
+    });
+    document.addEventListener("keydown", key);
+    document.body.append(m);
+    m.querySelector(danger ? 'button[data-v="0"]' : "button.primary")?.focus();
+  });
+}
+
+/** pickMenu: Auswahlfelder (selector) öffnen statt der Browser-Liste eine eigene Liste im Glas-Stil.
+ *  Das <select> bleibt die Quelle: Auswahl setzt value und löst „change“ aus. Auf Touch-Geräten bleibt
+ *  die Liste des Systems (dort passt sie besser). Bedienung: Pfeile, Enter/Leertaste, Esc, Tab. */
+export function pickMenu(selector) {
+  let menu = null, sel = null, active = -1;
+  const items = () => (menu ? [...menu.children] : []);
+  const mark = (i) => {
+    active = Math.max(0, Math.min(i, items().length - 1));
+    items().forEach((el, n) => el.classList.toggle("on", n === active));
+    items()[active]?.scrollIntoView({ block: "nearest" });
+  };
+  const close = (refocus) => {
+    if (!menu) return;
+    menu.remove();
+    menu = null;
+    if (refocus && sel?.isConnected) sel.focus();
+    sel?.removeAttribute("aria-expanded");
+    sel = null;
+  };
+  const choose = (i) => {
+    const s = sel, o = s?.options[i];
+    close(true);
+    if (!o || !s.isConnected || o.disabled || s.selectedIndex === i) return;
+    s.selectedIndex = i;
+    s.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const open = (s) => {
+    close(false);
+    sel = s;
+    menu = document.createElement("div");
+    menu.className = "pick";
+    menu.setAttribute("role", "listbox");
+    menu.innerHTML = [...s.options].map((o, i) => `<div role="option" data-i="${i}" class="${o.value ? "" : "none"}${i === s.selectedIndex ? " sel" : ""}" aria-selected="${i === s.selectedIndex}">${esc(o.text)}</div>`).join("");
+    document.body.append(menu);
+    const r = s.getBoundingClientRect(), h = menu.offsetHeight;
+    const below = innerHeight - r.bottom - 8, up = h > below && r.top - 8 > below;
+    menu.style.minWidth = `${r.width}px`;
+    menu.style.maxHeight = `${Math.max(120, (up ? r.top : innerHeight - r.bottom) - 16)}px`;
+    menu.style.left = `${Math.max(8, Math.min(r.left, innerWidth - menu.offsetWidth - 8))}px`;
+    menu.style.top = `${up ? Math.max(8, r.top - Math.min(h, menu.offsetHeight) - 4) : r.bottom + 4}px`;
+    s.setAttribute("aria-expanded", "true");
+    mark(Math.max(0, s.selectedIndex));
+    menu.addEventListener("mousedown", (e) => e.preventDefault()); // Fokus bleibt auf dem Feld
+    menu.addEventListener("click", (e) => { const it = e.target.closest("[data-i]"); if (it) choose(+it.dataset.i); });
+    menu.addEventListener("mousemove", (e) => { const it = e.target.closest("[data-i]"); if (it && +it.dataset.i !== active) mark(+it.dataset.i); });
+  };
+  const fine = () => matchMedia("(pointer: fine)").matches;
+  document.addEventListener("mousedown", (e) => {
+    if (menu && !menu.contains(e.target) && e.target !== sel) close(false);
+    const s = e.target.closest?.(selector);
+    if (!s || e.button !== 0 || !fine() || s.disabled) return;
+    e.preventDefault();
+    if (menu && sel === s) return close(true);
+    s.focus();
+    open(s);
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    if (menu) {
+      if (e.key === "ArrowDown") mark(active + 1);
+      else if (e.key === "ArrowUp") mark(active - 1);
+      else if (e.key === "Home") mark(0);
+      else if (e.key === "End") mark(items().length - 1);
+      else if (e.key === "Enter" || e.key === " ") choose(active);
+      else if (e.key === "Escape") close(true);
+      else if (e.key === "Tab") return close(false);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    const s = e.target.closest?.(selector);
+    if (s && fine() && !s.disabled && (e.key === " " || e.key === "Enter" || (e.key === "ArrowDown" && e.altKey))) {
+      e.preventDefault();
+      open(s);
+    }
+  }, true);
+  addEventListener("scroll", (e) => { if (menu && !menu.contains(e.target)) close(false); }, true);
+  addEventListener("resize", () => close(false));
+  addEventListener("hashchange", () => close(false));
+}
+
+export function debounce(fn, ms = 250) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
