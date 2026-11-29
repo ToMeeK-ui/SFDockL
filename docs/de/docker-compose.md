@@ -195,6 +195,24 @@ Diese Variablen gelten **nur beim allerersten Start**. Danach zählt, was in der
 
 Alle anderen Einstellungen liegen in der Datenbank und werden in der Oberfläche geändert. Es gibt keine Konfigurationsdatei zum Bearbeiten. Zum Übertragen auf einen anderen Rechner gibt es unter **Einstellungen → System → Darstellung** den Bereich „Sichern und übertragen“.
 
+### Proxy für Webdienste
+
+SFDockL kennt zwei Wege über einen Proxy:
+
+- **SOCKS5-Proxy in der Oberfläche** (**Einstellungen → Downloads → Verbindung**, unter „Erweitert“): gilt für FTP und, mit dem Schalter **Über Proxy**, auch für MQTT und Telegram.
+- **`HTTPS_PROXY`, `HTTP_PROXY` und `NO_PROXY` in der compose**: gelten für alle Webdienste ohne eigenen Schalter, also xREL, TMDB, Webhook, Plex und Telegram, solange dort **Über Proxy** aus ist. FTP und MQTT achten nicht auf diese Variablen.
+
+```yaml
+    environment:
+      HTTPS_PROXY: http://proxy.lan:3128     # oder socks5://benutzer:passwort@proxy.lan:1080
+      HTTP_PROXY: http://proxy.lan:3128      # nur nötig, wenn auch http://-Adressen über den Proxy sollen
+      NO_PROXY: localhost,127.0.0.1,192.168.0.0/16,.lan
+```
+
+- `HTTPS_PROXY` gilt für Adressen mit `https://`, `HTTP_PROXY` für Adressen mit `http://`. Als Proxy gehen `http://`, `https://` und `socks5://`.
+- **`NO_PROXY` nicht vergessen**: Plex oder ein Webhook zu n8n oder Home Assistant im eigenen Netz laufen sonst auch über den Proxy und sind von dort meist nicht erreichbar. Erlaubt sind Rechnernamen, Domains mit Punkt davor (`.lan`), IP-Adressen und Netze (`192.168.0.0/16`), getrennt durch Kommas. Der Healthcheck geht nie über den Proxy.
+- Zugangsdaten für den Proxy stehen sonst im Klartext in der compose. Besser in eine `.env`-Datei neben der compose schreiben und mit `HTTPS_PROXY: ${HTTPS_PROXY}` holen.
+
 ## Healthcheck und Protokoll
 
 Das Image bringt einen Healthcheck mit (`/sfdockl -health`, alle 30 Sekunden). `docker ps` zeigt `healthy`, sobald die Oberfläche antwortet.

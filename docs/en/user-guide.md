@@ -471,7 +471,7 @@ Files without a checksum are skipped. Extracting checks the CRC in RAR archives 
 | Pause when the server is full | 120 s | wait when the server takes no more users |
 | Disable EPSV | off | only needed for some old servers |
 | Verify TLS certificates | off | check the server certificate with FTPS. Many servers use self-signed certificates. |
-| Proxy | empty | `socks5://user:password@host:port`, used for FTP and optionally for MQTT and Telegram |
+| Proxy | empty | `socks5://user:password@host:port`, used for FTP and optionally for MQTT and Telegram. For xREL, TMDB, webhook and Plex see [Proxy for web services](installation.md#proxy-for-web-services). |
 
 On the same page, **Speed**: **At most** limits the total speed in KB/s, 0 = unlimited.
 
