@@ -473,7 +473,7 @@ Dateien ohne Prüfsumme werden übersprungen. Beim Entpacken wird die CRC in RAR
 | Pause bei vollem Server | 120 s | Wartezeit, wenn der Server keine Benutzer mehr annimmt |
 | EPSV abschalten | aus | nur bei manchen alten Servern nötig |
 | TLS-Zertifikate prüfen | aus | Zertifikat des Servers bei FTPS prüfen. Viele Server nutzen selbst ausgestellte Zertifikate. |
-| Proxy | leer | `socks5://benutzer:passwort@host:port`, gilt für FTP und auf Wunsch für MQTT und Telegram |
+| Proxy | leer | `socks5://benutzer:passwort@host:port`, gilt für FTP und auf Wunsch für MQTT und Telegram. Für xREL, TMDB, Webhook und Plex siehe [Proxy für Webdienste](docker-compose.md#proxy-für-webdienste). |
 
 Auf derselben Seite **Geschwindigkeit**: **Höchstens** begrenzt die Gesamtgeschwindigkeit in KB/s, 0 = unbegrenzt.
 
