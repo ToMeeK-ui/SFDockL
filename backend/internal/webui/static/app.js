@@ -194,6 +194,8 @@ function startApp() {
         <div class="stat speed"><b id="s-speed">0 B/s</b><span>${t("top.speed")}</span></div>
         <div class="stat"><b id="s-run">0</b><span>${t("top.running")}</span></div>
         <div class="stat"><b id="s-queue">0</b><span>${t("top.queued")}</span></div>
+        <button type="button" class="stat review" id="s-review" title="${t("top.review_hint")}" hidden><b>0</b><span>${t("top.review")}</span></button>
+        <button type="button" class="stat failed" id="s-failed" title="${t("top.failed_hint")}" hidden><b>0</b><span>${t("top.failed")}</span></button>
       </div>
       <div class="top-act">
       <button id="b-pause" title="${t("top.pause_all")}">${icon("pause")}<span>${t("top.pause_all")}</span></button>
@@ -211,11 +213,53 @@ function startApp() {
   $("#file").onchange = (e) => { upload([...e.target.files]); e.target.value = ""; };
   $("#b-pause").onclick = togglePauseAll;
   $("#b-logout").onclick = logout;
+  $("#s-review").onclick = showReview;
+  $("#s-failed").onclick = showFailed;
   window.onhashchange = route;
   loadTheme();
   startEvents();
+  loadFailed();
   route();
 }
+
+// --- „Zu prüfen“ und neue Fehler im Kopf ---
+// Fehler zählen seit dem letzten Blick darauf (je Browser gemerkt); Antippen öffnet den Verlauf mit Fehlern.
+
+const FAIL_SEEN = "sfdockl-failseen";
+
+function failSeen() {
+  try { return Date.parse(localStorage.getItem(FAIL_SEEN) || "") || 0; } catch { return 0; }
+}
+
+function markFailSeen() {
+  try { localStorage.setItem(FAIL_SEEN, new Date().toISOString()); } catch { /* egal */ }
+  state.failNew = 0;
+  updateStats();
+}
+
+async function loadFailed() {
+  let list;
+  try { list = await api("GET", "/history?status=failed&limit=100"); } catch { return; }
+  const seen = failSeen();
+  state.failNew = list.filter((j) => Date.parse(j.finished) > seen).length;
+  updateStats();
+}
+
+function showFailed() {
+  markFailSeen();
+  hist.status = "failed";
+  if (location.hash.startsWith("#/history")) route(); else location.hash = "#/history";
+}
+
+function showReview() {
+  const go = () => $(".job.review .job-name")?.focus();
+  if (location.hash.startsWith("#/queue") || location.hash === "" || location.hash === "#/") go();
+  else { location.hash = "#/queue"; setTimeout(go, 50); }
+}
+
+// shown: Anzeigereihenfolge der Warteschlange – „Zu prüfen“ steht oben, sonst wie auf dem Server.
+const isReview = (id) => state.jobs.get(id)?.status === "review";
+const shown = () => [...state.order].sort((a, b) => isReview(b) - isReview(a));
 
 async function logout() {
   try { await api("POST", "/auth/logout", undefined, { noAuthRedirect: true }); } catch { /* egal */ }
@@ -231,7 +275,10 @@ function route() {
   if (view === "keys") return location.replace("#/settings/keys"); // API-Keys liegen jetzt unter Einstellungen
   if (view === "passwords") return location.replace("#/settings/passwords"); // SFDL-Passwörter ebenso
   const v = VIEWS.some(([k]) => k === view) ? view : "queue";
-  for (const a of $$(".nav a")) a.classList.toggle("on", a.dataset.v === v);
+  for (const a of $$(".nav a")) {
+    a.classList.toggle("on", a.dataset.v === v);
+    if (a.dataset.v === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
   const main = $("#main");
   if (!main) return; // Anmeldung oder Einrichtung: noch keine Reiter
   main.onclick = null;
@@ -246,6 +293,11 @@ function updateStats() {
   sp.textContent = speed(s.speed);
   $("#s-run").textContent = s.running;
   $("#s-queue").textContent = state.order.length;
+  const rv = state.order.filter(isReview).length, fl = state.failNew || 0;
+  $("#s-review b").textContent = rv;
+  $("#s-review").hidden = !rv;
+  $("#s-failed b").textContent = fl;
+  $("#s-failed").hidden = !fl;
   const b = $("#b-pause");
   const label = t(s.paused ? "top.resume_all" : "top.pause_all");
   b.innerHTML = str(html`${icon(s.paused ? "play" : "pause")}<span>${label}</span>`);
@@ -315,6 +367,7 @@ function onJob(j) {
       if (j.status === "done") toast(th("job.done_toast", { name: html`<b>${j.name}</b>` }));
       else if (j.status === "failed") toast(th("job.failed_toast", { name: html`<b>${j.name}</b>`, error: jobError(j) }), "bad", 8000);
       if (j.status === "done" || j.status === "failed") notify(j);
+      if (j.status === "failed") state.failNew = (state.failNew || 0) + 1;
     }
     removeJob(j.id);
     histRowUpdate(j);
@@ -326,8 +379,9 @@ function onJob(j) {
   state.jobs.set(j.id, j);
   if (old && old.status !== "review" && j.status === "review") notify(j);
   if (old && state.open.has(j.id) && (old.status !== j.status || old.step !== j.step || old.files_total !== j.files_total)) loadFiles(j.id);
-  if (old) renderJob(j);
-  else { state.order.push(j.id); refreshJobs(); }
+  if (old && (old.status === "review") !== (j.status === "review")) renderQueue(true); // „Zu prüfen“ wandert nach oben bzw. zurück
+  else if (old) renderJob(j);
+  else { state.order.push(j.id); refreshJobs(); if (state.failNew) loadFailed(); } // neu gestartet: Fehlerzahl nachziehen
   if (state.sheet?.id === j.id) updateSheetHead(j);
 }
 
@@ -385,7 +439,7 @@ function removeJob(id) {
 // refreshJobs zeichnet alle Karten nach (Pfeile hängen von der Position ab).
 function refreshJobs() {
   updateStats();
-  for (const id of state.order) renderJob(state.jobs.get(id));
+  for (const id of shown()) renderJob(state.jobs.get(id));
 }
 
 // --- Warteschlange ---
@@ -413,7 +467,7 @@ function renderQueue(full) {
   }
   if (full) {
     box.innerHTML = "";
-    for (const id of state.order) renderJob(state.jobs.get(id));
+    for (const id of shown()) renderJob(state.jobs.get(id));
   }
 }
 
@@ -581,11 +635,11 @@ function renderJob(j) {
     el = document.createElement("article");
     el.className = "job glass";
     el.dataset.id = j.id;
-    el.tabIndex = 0;
+    // Der Name ist ein Knopf: so öffnet auch die Tastatur das Detailfenster (Enter/Leertaste).
     el.innerHTML = `<div class="job-head"><button class="icon tog" data-act="files" aria-expanded="false">${str(icon("chevron"))}</button>
-      <span class="c"></span><div class="job-name"></div><div class="job-actions"></div></div>
+      <span class="c"></span><button type="button" class="job-name" data-act="open"></button><div class="job-actions"></div></div>
       <div class="bar"><i></i></div><div class="job-meta"></div><div class="err" hidden></div><div class="job-sort" hidden></div><div class="job-files" hidden></div>`;
-    const next = box.children[i];
+    const next = box.children[shown().indexOf(j.id)];
     box.insertBefore(el, next || null);
     if (state.open.has(j.id)) toggleFiles(el, j.id, true);
     else setTog(el, false);
@@ -686,6 +740,7 @@ async function onQueueClick(e) {
   if (!btn) return e.target.closest(".job-files, .job-sort, select") ? undefined : openSheet(id);
   e.stopPropagation();
   const act = btn.dataset.act;
+  if (act === "open") return openSheet(id);
   if (act === "files") return toggleFiles(card, id, !state.open.has(id));
   try {
     if (act === "up" || act === "down") return await move(id, act === "up" ? -1 : 1);
@@ -748,7 +803,7 @@ function fileRow(f, pre) {
     ${icon(st === "unselected" ? "x" : FILE_ICON[st])}
     <span class="jf-name">${f.rel.slice(pre.length)}</span>
     <span class="jf-size">${active ? html`<b>${p} %</b> · ${bytes(f.bytes_done)} / ${bytes(f.size)}` : bytes(f.size)}</span>
-    ${active ? html`<div class="bar"><i style="width:${p}%"></i></div>` : ""}
+    ${active ? html`<div class="bar"><i data-p="${p}"></i></div>` : ""}
   </div>`;
 }
 
@@ -937,9 +992,13 @@ function openSheet(id) {
   const el = document.createElement("aside");
   el.className = "sheet glass";
   el.setAttribute("role", "dialog");
+  el.setAttribute("aria-modal", "true");
+  el.setAttribute("aria-labelledby", "sheet-nm");
   document.body.append(bg, el);
   bg.onclick = closeSheet;
-  state.sheet = { id, el, bg, key: (e) => { if (e.key === "Escape") closeSheet(); } };
+  // Seite dahinter für Tastatur und Screenreader sperren; beim Schließen geht der Fokus zurück.
+  $(".shell")?.setAttribute("inert", "");
+  state.sheet = { id, el, bg, opener: document.activeElement, key: (e) => { if (e.key === "Escape") closeSheet(); } };
   document.addEventListener("keydown", state.sheet.key);
   el.innerHTML = str(html`<div class="empty">${t("common.loading")}</div>`);
   fillSheet(id);
@@ -947,10 +1006,14 @@ function openSheet(id) {
 
 function closeSheet() {
   if (!state.sheet) return;
-  state.sheet.el.remove();
-  state.sheet.bg.remove();
-  document.removeEventListener("keydown", state.sheet.key);
+  const s = state.sheet;
+  s.el.remove();
+  s.bg.remove();
+  document.removeEventListener("keydown", s.key);
   state.sheet = null;
+  $(".shell")?.removeAttribute("inert");
+  const back = s.opener?.isConnected ? s.opener : document.querySelector(`.job[data-id="${s.id}"] .job-name, #hl .row[data-id="${s.id}"] .title`);
+  back?.focus({ preventScroll: true });
 }
 
 async function fillSheet(id) {
@@ -964,13 +1027,16 @@ async function fillSheet(id) {
   const files = d.files || [];
   if (!state.settings) await loadCats();
   if (state.sheet !== s) return;
+  // Fokus über das Neuzeichnen retten (Live-Updates), beim ersten Mal auf den Titel.
+  const f = s.el.contains(document.activeElement) ? document.activeElement : null;
+  const again = f && (f.id ? `#${f.id}` : f.dataset.act ? `[data-act="${f.dataset.act}"]` : "");
   mount(s.el, html`
     <div class="toolbar"><span class="c">${chip(j)}</span><div class="grow"></div>
       ${j.status === "review" ? html`<button class="primary" data-act="sort">${icon("folder")} ${t("job.sort")}</button>` : ""}
       ${done && j.status !== "done" ? html`<button data-act="retry">${icon("retry")} ${t("sheet.retry")}</button>` : ""}
       ${done && !j.moving ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
       <button class="icon" data-act="close" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x")}</button></div>
-    <h2 class="nm">${j.name}</h2>
+    <h2 class="nm" id="sheet-nm" tabindex="-1">${j.name}</h2>
     <div class="bar"><i data-p="${percent(j)}"></i></div>
     ${j.error ? html`<p class="err">${jobError(j)}</p>` : ""}
     <section><h4>${t("sheet.overview")}</h4><div class="kv">
@@ -1011,6 +1077,10 @@ async function fillSheet(id) {
     <section><h4>${t("sheet.log")}</h4><div class="log" id="log">${(d.logs || []).map(logLine)}</div></section>`);
   const log = $("#log", s.el);
   log.scrollTop = log.scrollHeight;
+  if (f || !s.focused) {
+    ((again && $(again, s.el)) || $("#sheet-nm", s.el)).focus({ preventScroll: !!f });
+    s.focused = true;
+  }
 
   s.el.onclick = async (e) => {
     const b = e.target.closest("button[data-act]");
@@ -1182,12 +1252,13 @@ async function loadHistory(more = false) {
   else mount(box, rows);
   hist.shown = (more ? hist.shown : 0) + list.length;
   $("#hmore").hidden = list.length < PAGE;
+  if (hist.status === "failed" && !more) markFailSeen(); // Fehler angesehen: Zahl im Kopf zurück auf 0
 }
 
 function histRow(j) {
   return html`<div class="row glass click${j.moving ? " moving" : ""}" data-id="${j.id}">
     ${chip(j)}
-    <div class="grow"><div class="title">${j.name}</div>
+    <div class="grow"><button type="button" class="title" title="${j.name}">${j.name}</button>
       <div class="tags">${flags(j)}${catChip(j)}</div>
       <div class="sub">${dateTime(j.finished)} · ${bytes(j.bytes_total)}${j.active_secs ? ` · ${duration(j.active_secs)}` : ""}${avgSpeed(j) ? ` · ${t("sheet.avg", { speed: speed(avgSpeed(j)) })}` : ""}${j.uploader ? ` · ${j.uploader}` : ""}${j.category && !sortOn() ? ` · ${j.category}` : ""}${j.status !== "done" && j.error ? ` · ${jobError(j)}` : ""}</div>
       ${moving(j) ? html`<div class="bar mv"><i data-p="${mvPercent(j)}"></i></div><div class="job-meta">${mvMeta(j)}</div>` : ""}</div>
@@ -1255,6 +1326,16 @@ async function viewSettings(main, sub) {
   settingsPanel($("#panel"), sec);
 }
 
+// fieldLabel: Name und Hilfe links neben einem Feld, als echtes <label> (Screenreader, Klick wählt das Feld).
+// Die Hilfe hängt describe() danach per aria-describedby an das Feld.
+function fieldLabel(id, label, help) {
+  return html`<div class="lbl"><label for="${id}"><b>${label}</b></label>${help ? html`<span id="${id}-h">${help}</span>` : ""}</div>`;
+}
+
+function describe(root) {
+  for (const h of $$(".lbl > span[id$='-h']", root)) document.getElementById(h.id.slice(0, -2))?.setAttribute("aria-describedby", h.id);
+}
+
 function fieldControl(f, v, id) {
   switch (f.type) {
     case "bool":
@@ -1281,7 +1362,7 @@ function settingsPanel(panel, sec) {
     const sk = p.section || p.key;
     const vals = state.settings[sk] || {};
     const row = (f) => html`<div class="field ${wide(f) ? "wide" : ""}" data-k="${sk}.${f.key}" ${f.when ? html`data-when="f-${sk}-${f.when}"` : ""}>
-      <div class="lbl"><b>${f.label}</b>${f.help ? html`<span>${f.help}</span>` : ""}</div>
+      ${fieldLabel(`f-${sk}-${f.key}`, f.label, f.help)}
       <div class="ctl">${fieldControl(f, vals[f.key], `f-${sk}-${f.key}`)}</div>
     </div>`;
     const main = p.fields.filter((f) => !f.adv), adv = p.fields.filter((f) => f.adv);
@@ -1303,7 +1384,8 @@ function settingsPanel(panel, sec) {
     </form>${sec.key === "log" ? html`<div class="logfile" id="logf"></div>` : ""}
     ${sec.key === "general" ? html`<section class="backup"><h4>${t("bk.title")}</h4><p class="hint">${t("bk.text")}</p>
       <div class="bk-row"><a class="btn" href="/api/v1/settings/export" download>${icon("download")} ${t("bk.export")}</a>
-      <label class="btn">${icon("upload")} ${t("bk.import")}<input type="file" id="bk-file" accept=".json,application/json" hidden></label></div></section>` : ""}`);
+      <button type="button" id="bk-btn">${icon("upload")} ${t("bk.import")}</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div></section>` : ""}`);
+  describe(panel);
   const form = $("#sf", panel);
   // Speedreport: grau die Standardvorlage und der Standard-Dank in der gewählten Berichtssprache.
   const srLang = sec.key === "speedreport" && $("#f-speedreport-language", form);
@@ -1327,7 +1409,10 @@ function settingsPanel(panel, sec) {
     return next;
   };
   for (const b of $$("button[data-test]", form)) b.onclick = () => runTest(b, form, collect());
-  if (sec.key === "general") $("#bk-file", panel).onchange = (e) => importSettings(e.target, panel, sec);
+  if (sec.key === "general") {
+    $("#bk-btn", panel).onclick = () => $("#bk-file", panel).click();
+    $("#bk-file", panel).onchange = (e) => importSettings(e.target, panel, sec);
+  }
   form.onsubmit = async (e) => {
     e.preventDefault();
     clearFieldErrors(form);
@@ -1475,26 +1560,29 @@ function categoryEditor(box, form, panel, sec) {
   const open = new Set(); // aufgeklappte Karten
   const sum = (c) => [c.target, hasRule(c) ? "" : t("cat.manual"), c.priority ? t(`cat.s.${c.priority}`) : "",
     c.no_extract ? t("cat.s.no_extract") : "", c.start_paused ? t("cat.s.start_paused") : "", c.nfo ? t("cat.s.nfo") : ""].filter(Boolean).join(" · ");
-  const ctl = (c, k) => {
-    if (CAT_BOOL.has(k)) return html`<label class="switch"><input type="checkbox" data-c="${k}" ${c[k] ? "checked" : ""}><span></span></label>`;
-    if (k === "priority") return html`<select data-c="${k}">${CAT_PRIO.map((p) => html`<option value="${p}" ${p === (c[k] || "") ? "selected" : ""}>${t(`cat.f.priority.${p || "normal"}`)}</option>`)}</select>`;
-    if (k === "name" || k === "target") return html`<input data-c="${k}" value="${c[k] || ""}" spellcheck="false" class="${k === "target" ? "mono" : ""}">`;
-    return html`<textarea data-c="${k}" spellcheck="false" rows="3">${c[k] || ""}</textarea>`;
+  const ctl = (c, k, id) => {
+    if (CAT_BOOL.has(k)) return html`<label class="switch"><input type="checkbox" id="${id}" data-c="${k}" ${c[k] ? "checked" : ""}><span></span></label>`;
+    if (k === "priority") return html`<select id="${id}" data-c="${k}">${CAT_PRIO.map((p) => html`<option value="${p}" ${p === (c[k] || "") ? "selected" : ""}>${t(`cat.f.priority.${p || "normal"}`)}</option>`)}</select>`;
+    if (k === "name" || k === "target") return html`<input id="${id}" data-c="${k}" value="${c[k] || ""}" spellcheck="false" class="${k === "target" ? "mono" : ""}">`;
+    return html`<textarea id="${id}" data-c="${k}" spellcheck="false" rows="3">${c[k] || ""}</textarea>`;
   };
   const btn = (act, ic, title, cls = "icon") => html`<button type="button" class="${cls}" data-cat="${act}" title="${title}" aria-label="${title}">${icon(ic)}</button>`;
   const row = (c, i, k) => html`<div class="field" data-k="sort.categories.${i}.${k}">
-    <div class="lbl"><b>${t(`cat.f.${k}`)}</b>${has(`cat.f.${k}.help`) ? html`<span>${t(`cat.f.${k}.help`)}</span>` : ""}</div>
-    <div class="ctl">${ctl(c, k)}</div></div>`;
+    ${fieldLabel(`c-${i}-${k}`, t(`cat.f.${k}`), has(`cat.f.${k}.help`) ? t(`cat.f.${k}.help`) : "")}
+    <div class="ctl">${ctl(c, k, `c-${i}-${k}`)}</div></div>`;
   const card = (c, i) => html`<details class="cat" data-i="${i}" ${open.has(c) ? "open" : ""}>
     <summary>${icon("chevron")}<b class="cn">${c.name}</b><span class="cs">${sum(c)}</span><span class="grow"></span>
       ${i > 0 ? btn("up", "up", t("common.up")) : ""}${i < list.length - 1 ? btn("down", "down", t("common.down")) : ""}
       ${btn("del", "trash", t("common.remove"), "icon danger")}</summary>
     <div class="cat-body">${CAT_FIELDS.map((k) => row(c, i, k))}</div></details>`;
-  const render = () => mount(box, html`<h3>${t("cat.title")}</h3><p class="hint">${t("cat.text")}</p>
+  const render = () => {
+    mount(box, html`<h3>${t("cat.title")}</h3><p class="hint">${t("cat.text")}</p>
     <div class="cats">${list.map(card)}</div>
     <div class="actions"><button type="button" data-cat="new">${icon("plus")} ${t("cat.new")}</button>
       <button type="button" data-cat="preview">${icon("eye")} ${t("cat.preview")}</button></div>
     <div id="cat-pv"></div>`);
+    describe(box);
+  };
 
   const preview = async () => {
     const out = $("#cat-pv", box);
@@ -1563,9 +1651,9 @@ function categoryEditor(box, form, panel, sec) {
 function accountPanel(panel) {
   mount(panel, html`<h3>${t("set.account")}</h3><p>${th("acc.as", { user: html`<b>${state.user}</b>` })}</p>
     <form id="pw" class="stack">
-      <div class="field"><div class="lbl"><b>${t("acc.old")}</b></div><div class="ctl"><input name="old" type="password" autocomplete="current-password" required></div></div>
-      <div class="field"><div class="lbl"><b>${t("acc.new")}</b><span>${t("acc.min")}</span></div><div class="ctl"><input name="nw" type="password" minlength="8" autocomplete="new-password" required></div></div>
-      <div class="field"><div class="lbl"><b>${t("acc.repeat")}</b></div><div class="ctl"><input name="nw2" type="password" autocomplete="new-password" required></div></div>
+      <div class="field">${fieldLabel("acc-old", t("acc.old"))}<div class="ctl"><input id="acc-old" name="old" type="password" autocomplete="current-password" required></div></div>
+      <div class="field">${fieldLabel("acc-nw", t("acc.new"), t("acc.min"))}<div class="ctl"><input id="acc-nw" name="nw" type="password" minlength="8" autocomplete="new-password" required aria-describedby="acc-nw-h"></div></div>
+      <div class="field">${fieldLabel("acc-nw2", t("acc.repeat"))}<div class="ctl"><input id="acc-nw2" name="nw2" type="password" autocomplete="new-password" required></div></div>
       <div class="actions"><button class="primary" type="submit">${icon("lock")} ${t("acc.submit")}</button></div>
     </form>`);
   const f = $("#pw", panel);
