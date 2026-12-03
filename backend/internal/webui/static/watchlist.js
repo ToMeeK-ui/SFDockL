@@ -2,7 +2,7 @@
 // Watchlist: Serien bei xREL beobachten und sehen, welche Folgen noch fehlen.
 // Suchen und Hinzufügen oben, darunter je Serie eine Karte mit großer Zahl „fehlen“.
 
-import { html, raw, icon, $, mount, api, toast, fail, ask, debounce, hhmm, isZero } from "./lib.js";
+import { html, raw, icon, $, mount, api, toast, fail, ask, debounce, hhmm, isZero, copyText } from "./lib.js";
 import { t, locale } from "./i18n.js";
 
 const RES = [0, 720, 1080, 2160];
@@ -187,7 +187,8 @@ async function onClick(e) {
   const act = b.dataset.act;
   if (act === "add") return add(b.closest(".wl-hit"));
   if (act === "copy") {
-    try { await navigator.clipboard.writeText(b.dataset.name); toast(t("wl.copied")); } catch (err) { fail(err); }
+    if (await copyText(b.dataset.name)) toast(t("wl.copied"));
+    else toast(t("wl.copy_failed"), "bad");
     return;
   }
   const c = b.closest(".wl-card");

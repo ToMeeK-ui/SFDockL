@@ -263,6 +263,30 @@ export function pickMenu(selector) {
   addEventListener("hashchange", () => close(false));
 }
 
+// copyText legt text in die Zwischenablage. Ohne HTTPS (z. B. http://nas:3002) gibt es
+// navigator.clipboard nicht, dann hilft ein unsichtbares Textfeld. false = ging nicht.
+export async function copyText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {}
+  const back = document.activeElement;
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(ta);
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch {}
+  ta.remove();
+  back?.focus?.();
+  return ok;
+}
+
 export function debounce(fn, ms = 250) {
   let t;
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };

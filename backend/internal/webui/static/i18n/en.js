@@ -1032,6 +1032,7 @@ export default {
   "wl.in_plex": "In Plex",
   "wl.copy": "Copy name",
   "wl.copied": "Name copied",
+  "wl.copy_failed": "Couldn't copy. Select the name and copy it yourself.",
   "wl.state.have": "Downloaded",
   "wl.state.plex": "In Plex",
   "wl.state.queue": "In the queue",
