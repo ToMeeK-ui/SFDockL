@@ -53,7 +53,7 @@ At the top you always see:
 - **Add SFDL**: choose files and upload them
 - arrow on the far right: sign out
 
-Below that are the pages **Queue**, **History**, **Create** and **Settings**.
+Below that are the pages **Queue**, **History**, **Watchlist**, **Create** and **Settings**.
 The settings have a sidebar with four groups: **Downloads**, **Post-processing**, **Services** and **System**. The group of the current page is open.
 
 All numbers update live, without reloading the page.
@@ -147,7 +147,7 @@ Close the details with `Esc` or the cross at the top right.
 
 1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected.
 2. **Downloading**: several connections in parallel, interrupted files are resumed. Free space is checked first.
-3. **Verifying**: checksums from the SFDL or from SFV files are compared. Broken files are downloaded again (default: up to twice).
+3. **Verifying**: size and CRC of every file are compared with the scene original on [srrDB](https://www.srrdb.com), otherwise with the checksums from the SFDL or from SFV files. Broken files are downloaded again (default: up to twice). See [Scene check](#scene-check-srrdb).
 4. **Extracting**: RAR (multi-part and RAR5 too), ZIP and 7z, optionally archives inside archives. No external program is needed.
 5. **Cleaning up**: files from the block list (e.g. `*.exe`) are deleted, optionally also SFV, NFO and URL files and samples. Empty folders are removed, permissions set.
 6. **Moving**: with sorting turned on, SFDockL first picks the category and with it the target folder, see [Sorting into categories](#sorting-into-categories). The finished folder goes into the target. If a folder with the same name is already there, nothing is overwritten. The new folder is then called e.g. `Name (2)`.
@@ -223,6 +223,38 @@ After sorting by hand, SFDockL offers **Use as rule**: downloads from this uploa
 
 - **Plex address**: e.g. `http://192.168.1.10:32400`
 - **Plex token**: in Plex Web on a title “…” → “Get Info” → “View XML”, it is at the end of the address. Stored encrypted. If you change the address, enter the token again.
+
+## Scene check (srrDB)
+
+[srrDB](https://www.srrdb.com) knows every file of scene releases with size and CRC: the RAR parts, NFO, SFV, sample and the files inside the archive. SFDockL compares the download with it right after downloading:
+
+- **Packed**: every RAR part is checked against the original without extracting. Handy if you keep releases packed (category with “Don't extract”) because your player plays them directly.
+- **Extracted**: if the release is already extracted on the server, the content (e.g. the `.mkv`) is checked against the CRC from srrDB.
+- **Incomplete**: if archive parts of the original are missing, the log says so and the card shows “Incomplete”.
+- **Differs**: a file with the wrong size or CRC is downloaded again, just like with a wrong SFV checksum.
+- **Packed differently**: if the uploader repacked the release, srrDB doesn't match the parts. If they match the SFV or SFDL (or most parts differ in size), SFDockL checks as before, so nothing is downloaded again for no reason.
+- **Restore NFO and SFV**: if they are missing from the download, SFDockL fetches them from srrDB, unless cleanup would delete them anyway.
+
+If everything matches, card and history show **Scene ✓**. The details show under **Scene check (srrDB)** how many files were checked and what is missing. If srrDB doesn't know the release (e.g. P2P), SFDockL checks with SFDL and SFV as before. Only the release name is sent to srrDB.
+
+## Watchlist
+
+On the **Watchlist** page you follow series on xREL and see at a glance which episodes you're still missing. Nothing is downloaded on its own, the watchlist is an overview.
+
+1. Type the name of the series at the top, pick quality (720p, 1080p, 2160p or any) and language (German, English or any) next to it, then **Add**.
+2. SFDockL fetches all releases of the series from xREL (scene and, if you like, P2P) and after that only the new ones, regularly (default: every 6 hours, **Check now** asks right away).
+3. Every series gets a card with a big number: that many episodes are **missing**. Opened, it shows all episodes per season:
+   - green: downloaded (in the history) or already in Plex
+   - teal: in the queue
+   - orange: missing, there is a matching release. The newest one is shown with a link to xREL and a button to copy the name, more behind “+N more”.
+   - grey: missing, but no release in your quality and language yet
+4. If episodes of a season are missing, SFDockL also shows matching **season packs**. A downloaded season counts for all its episodes.
+
+![Watchlist](../bilder/en/watchlist.png)
+
+Quality and language can be changed in the opened card, that's also where you remove the series. With Plex set up, episodes from your library count as there, even if they didn't come through SFDockL.
+
+As soon as xREL lists a release of an episode you're missing, SFDockL reports it via the Telegram bot and as the MQTT event `watchlist` for Home Assistant, depending on what is set up under notifications. If you like, it also goes to the [webhook](#webhook). Each can be switched on its own (**Settings → Post-processing → Watchlist**).
 
 ## History and statistics
 
@@ -325,7 +357,16 @@ While SFDockL is open in a background tab, the browser shows a notification on d
 - sensors: status, speed, running, in queue, to review, current download, progress, free space
 - buttons: pause all, resume
 - a number for the speed limit (KB/s)
-- an event (`done`, `failed`, `review`) for your automations
+- an event (`done`, `failed`, `review`, `watchlist`) for your automations
+
+The `watchlist` event fires when an episode you're missing shows up on xREL:
+
+```json
+{"event_type": "watchlist", "show_id": 3, "show": "Severance", "count": 1,
+ "releases": [{"episode": "S02E03", "name": "Severance.S02E03.German.DL.1080p.WEB.h264-GRP", "link": "https://www.xrel.to/…"}]}
+```
+
+`releases` has at most 20 entries, `count` counts all of them.
 
 Topics below the base (default `sfdockl`):
 
@@ -352,6 +393,12 @@ A **Webhook** address (e.g. from n8n) receives a `POST` with JSON on done, error
 ```
 
 `error` is added on failures. Only names, sizes and categories are sent, never servers or credentials.
+
+If **Webhook on new episode** is on in the watchlist, new missing episodes send the same as the MQTT event:
+
+```json
+{"event": "watchlist", "watchlist": {"event_type": "watchlist", "show": "Severance", "count": 1, "releases": […]}, "version": "1.0.0"}
+```
 
 ### Telegram
 
@@ -451,6 +498,8 @@ On the same page, **Verify**:
 |---|---|---|
 | Verify after downloading | on | checksums (CRC32, MD5, SHA1, SHA256) from the SFDL, otherwise from SFV files |
 | Re-download bad files | 2 | how often a file with a wrong checksum is downloaded again, after that the error “Checksum mismatch”. 0 = never. |
+| Compare with the scene original (srrDB) | on | size and CRC as in the original, without extracting too, see [Scene check](#scene-check-srrdb) |
+| Restore missing NFO and SFV | on | from srrDB, unless cleanup deletes them anyway |
 
 Files without a checksum are skipped. Extracting checks the CRC in RAR archives anyway.
 
@@ -523,6 +572,21 @@ See [Sorting into categories](#sorting-into-categories).
 | xREL fallback address | off | `api-alternate.xrel.top`, in case `api.xrel.to` cannot be reached |
 | TMDB API key | empty | without a key TMDB is off |
 | Check against Plex | off | with Plex address and Plex token |
+
+#### Watchlist
+
+See [Watchlist](#watchlist).
+
+![Watchlist settings](../bilder/en/settings-watchlist.png)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Watchlist | on | off = xREL is no longer asked for the watchlist |
+| Check xREL every | 6 h | a few requests per series; xREL allows 900 per hour, shared with the release info of downloads |
+| Count P2P releases | on | besides scene, also the P2P list on xREL |
+| Telegram on new episode | on | needs the Telegram bot |
+| MQTT on new episode | on | event `watchlist`, needs MQTT |
+| Webhook on new episode | off | `POST` with `event: watchlist`, needs the webhook |
 
 #### Speedreport
 
@@ -622,7 +686,8 @@ External services are only used when you turn them on, and they get as little as
 
 | Service | Gets |
 |---|---|
-| xREL | the release name |
+| xREL | the release name; for the watchlist the search term and the ID of the series |
+| srrDB | the release name |
 | TMDB | the IMDb ID, or title and year; posters are loaded from `image.tmdb.org` by your browser |
 | Plex | only your own server, nothing goes to plex.tv |
 | Telegram, webhook, MQTT | name, size, category and uploader of a download |

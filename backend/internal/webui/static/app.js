@@ -9,6 +9,7 @@ import { SECTIONS, MASK, NAV } from "./schema.js";
 import { markdown } from "./md.js";
 import { FLAGS } from "./flags.js";
 import { viewCreate } from "./create.js";
+import { viewWatchlist } from "./watchlist.js";
 import { t, tIn, has, lang, locale, usePref } from "./i18n.js";
 
 const app = document.getElementById("app");
@@ -179,6 +180,7 @@ function renderSetup() {
 const VIEWS = [
   ["queue", "list"],
   ["history", "history"],
+  ["watchlist", "tv"],
   ["create", "plus"],
   ["settings", "gear"],
 ];
@@ -283,7 +285,7 @@ function route() {
   if (!main) return; // Anmeldung oder Einrichtung: noch keine Reiter
   main.onclick = null;
   const create = (m) => loadCats().then(() => { if (location.hash.startsWith("#/create")) viewCreate(m, state.settings); });
-  ({ queue: viewQueue, history: viewHistory, create, settings: viewSettings })[v](main, sub);
+  ({ queue: viewQueue, history: viewHistory, watchlist: viewWatchlist, create, settings: viewSettings })[v](main, sub);
 }
 
 function updateStats() {
@@ -606,8 +608,18 @@ function plexChip(j) {
   return "";
 }
 
+// sceneChip: Ergebnis der Prüfung gegen srrDB (nur wenn es etwas zu sagen gibt).
+function sceneChip(j) {
+  const s = j.meta?.scene;
+  if (!s) return "";
+  if (s.state === "ok") return html`<span class="plex scene ok" title="${t("scene.ok_hint")}">${t("scene.ok")}</span>`;
+  if (s.state === "incomplete") return html`<span class="plex scene warn" title="${t("scene.incomplete_hint", { count: s.missing_n || 0 })}">${t("scene.incomplete")}</span>`;
+  if (s.state === "bad") return html`<span class="plex scene bad">${t("scene.bad")}</span>`;
+  return "";
+}
+
 function jobMeta(j) {
-  const parts = [html`<span class="tags">${flags(j)}${catChip(j)}${plexChip(j)}</span>`];
+  const parts = [html`<span class="tags">${flags(j)}${catChip(j)}${plexChip(j)}${sceneChip(j)}</span>`];
   if (moving(j)) parts.push(...mvMeta(j));
   else if (extracting(j)) {
     parts.push(html`<span>${th("job.ext", { done: html`<b>${bytes(j.ext_done)}</b>`, total: bytes(j.ext_total) })}</span>`);
@@ -1056,6 +1068,7 @@ async function fillSheet(id) {
       ${j.attempts ? html`<span>${t("sheet.attempts")}</span><div>${j.attempts}</div>` : ""}
     </div></section>
     ${xrelSection(j.xrel)}
+    ${sceneSection(j)}
     ${resortSection(j)}
     ${!done ? html`<section><h4>${t("sheet.edit")}</h4><form id="ed" class="grid2">
       <label><span>${t("sheet.name")}</span><input name="name" value="${j.name}" maxlength="300"></label>
@@ -1161,6 +1174,21 @@ function xrelSection(x) {
   </div></section>`;
 }
 
+// Prüfung gegen srrDB: Ergebnis, fehlende Teile, nachgeholte Dateien.
+function sceneSection(j) {
+  const s = j.meta?.scene;
+  if (!s) return "";
+  const link = html`<a href="https://www.srrdb.com/release/details/${encodeURIComponent(j.name)}" target="_blank" rel="noopener noreferrer">${t("sheet.scene_link")}</a>`;
+  const more = (s.missing_n || 0) - (s.missing || []).length;
+  return html`<section><h4>${t("sheet.scene")}</h4><div class="kv">
+    <span>${t("sheet.scene_state")}</span><div>${t(`sheet.scene_${["ok", "bad", "incomplete", "other"].includes(s.state) ? s.state : "unknown"}`)}</div>
+    ${s.ok ? html`<span>${t("sheet.scene_files")}</span><div>${t("sheet.scene_files_n", { ok: s.ok, what: t(s.packed ? "sheet.scene_packed" : "sheet.scene_unpacked") })}</div>` : ""}
+    ${s.missing?.length ? html`<span>${t("sheet.scene_missing")}</span><div class="mono">${s.missing.join(", ")}${more > 0 ? ` ${t("sheet.scene_more", { n: more })}` : ""}</div>` : ""}
+    ${s.restored?.length ? html`<span>${t("sheet.scene_restored")}</span><div class="mono">${s.restored.join(", ")}</div>` : ""}
+    ${s.state !== "unknown" ? html`<span></span><div>${link}</div>` : ""}
+  </div></section>`;
+}
+
 function updateSheetHead(j) {
   const el = state.sheet?.el;
   if (!el) return;
@@ -1259,7 +1287,7 @@ function histRow(j) {
   return html`<div class="row glass click${j.moving ? " moving" : ""}" data-id="${j.id}">
     ${chip(j)}
     <div class="grow"><button type="button" class="title" title="${j.name}">${j.name}</button>
-      <div class="tags">${flags(j)}${catChip(j)}</div>
+      <div class="tags">${flags(j)}${catChip(j)}${sceneChip(j)}</div>
       <div class="sub">${dateTime(j.finished)} · ${bytes(j.bytes_total)}${j.active_secs ? ` · ${duration(j.active_secs)}` : ""}${avgSpeed(j) ? ` · ${t("sheet.avg", { speed: speed(avgSpeed(j)) })}` : ""}${j.uploader ? ` · ${j.uploader}` : ""}${j.category && !sortOn() ? ` · ${j.category}` : ""}${j.status !== "done" && j.error ? ` · ${jobError(j)}` : ""}</div>
       ${moving(j) ? html`<div class="bar mv"><i data-p="${mvPercent(j)}"></i></div><div class="job-meta">${mvMeta(j)}</div>` : ""}</div>
     ${j.status === "done" ? html`<a class="btn icon" href="/api/v1/jobs/${j.id}/speedreport?download=1" download title="${t("hist.sr_download")}" aria-label="${t("hist.sr_download")}">${icon("download")}</a>` : ""}
@@ -1906,6 +1934,7 @@ async function aboutPanel(panel) {
         <dt><img class="about-tmdb" src="about/tmdb.svg" alt="TMDB" height="10"></dt>
         <dd>${t("about.tmdb")} ${link("https://www.themoviedb.org", "themoviedb.org")}<small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></dd>
         <dt>xREL</dt><dd>${t("about.xrel")} ${link("https://www.xrel.to", "xrel.to")}</dd>
+        <dt>srrDB</dt><dd>${t("about.srrdb")} ${link("https://www.srrdb.com", "srrdb.com")}</dd>
         <dt>Plex</dt><dd>${t("about.plex")}</dd>
       </dl>
       <h4 class="about-h">${t("about.thanks")}</h4>

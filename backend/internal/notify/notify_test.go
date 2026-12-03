@@ -120,7 +120,8 @@ func TestDiscoveryStateCommands(t *testing.T) {
 	if cfg["name"] != "Geschwindigkeit" || cfg["state_topic"] != "~/state" || cfg["~"] != "sfdockl" || cfg["unique_id"] != "sfdockl_sfdockl_speed" {
 		t.Errorf("speed config = %v", cfg)
 	}
-	if ev, _ := b.Last("homeassistant/event/sfdockl/event/config"); !strings.Contains(ev.Payload, `"event_types":["done","failed","review"]`) {
+	evTopic := src.Settings().Notify.DiscoveryPrefix + "/event/sfdockl/event/config"
+	if ev, _ := b.Last(evTopic); !strings.Contains(ev.Payload, `"event_types":["done","failed","review","watchlist"]`) {
 		t.Errorf("event config = %s", ev.Payload)
 	}
 	if s := strings.Join(b.Subs(), ","); s != "sfdockl/cmd,sfdockl/limit/set" {
@@ -289,5 +290,35 @@ func TestMQTTViaProxy(t *testing.T) {
 	n := len(px.Targets())
 	if err := svc.CheckMQTT(context.Background(), set.Notify, set.Connection.Proxy); err != nil || len(px.Targets()) != n+1 {
 		t.Errorf("Probe über Proxy: %v, Ziele %v", err, px.Targets())
+	}
+}
+
+func TestMQTTEvent(t *testing.T) {
+	_, svc, b, _ := setup(t, nil)
+	svc.MQTTEvent(map[string]any{"event_type": "watchlist", "show": "Severance"})
+	testmqtt.Wait(t, "watchlist event", func() bool {
+		m, ok := b.Last("sfdockl/event")
+		return ok && !m.Retain && strings.Contains(m.Payload, `"event_type":"watchlist"`) && strings.Contains(m.Payload, `"show":"Severance"`)
+	})
+}
+
+func TestWebhookWatchlist(t *testing.T) {
+	got := make(chan map[string]any, 1)
+	hs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		got <- b
+	}))
+	defer hs.Close()
+	_, svc, _, _ := setup(t, func(n *config.Notify) { n.Webhook = hs.URL })
+	svc.WebhookWatchlist(map[string]any{"event_type": "watchlist", "show": "Severance"})
+	select {
+	case b := <-got:
+		wl, _ := b["watchlist"].(map[string]any)
+		if b["event"] != "watchlist" || b["version"] != "test" || wl["show"] != "Severance" {
+			t.Fatalf("body = %v", b)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("kein Webhook")
 	}
 }

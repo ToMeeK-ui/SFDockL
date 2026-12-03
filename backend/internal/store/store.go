@@ -214,6 +214,38 @@ CREATE TABLE ftp_conn (
 	`
 ALTER TABLE job ADD COLUMN meta TEXT NOT NULL DEFAULT '';
 `,
+	// 10: Watchlist: Serien von xREL und ihre Releases (Scene und P2P).
+	`
+CREATE TABLE watch_show (
+	id      INTEGER PRIMARY KEY,
+	ext_id  TEXT NOT NULL UNIQUE,      -- ext_info.id bei xREL
+	title   TEXT NOT NULL,
+	link    TEXT NOT NULL DEFAULT '',
+	imdb    TEXT NOT NULL DEFAULT '',
+	res     INTEGER NOT NULL DEFAULT 0, -- nur diese Auflösung (720, 1080, 2160), 0 = alle
+	lang    TEXT NOT NULL DEFAULT '',   -- nur diese Sprache (german, english), leer = alle
+	created INTEGER NOT NULL,
+	checked INTEGER NOT NULL DEFAULT 0, -- letzter Abgleich mit xREL
+	synced  INTEGER NOT NULL DEFAULT 0, -- erster vollständiger Abruf erledigt (erst danach Meldungen)
+	error   TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE watch_release (
+	id      INTEGER PRIMARY KEY,
+	show_id INTEGER NOT NULL REFERENCES watch_show(id) ON DELETE CASCADE,
+	xrel_id TEXT NOT NULL,
+	p2p     INTEGER NOT NULL DEFAULT 0,
+	dirname TEXT NOT NULL,
+	season  INTEGER NOT NULL DEFAULT 0,
+	episode INTEGER NOT NULL DEFAULT 0, -- 0 = ganze Staffel
+	res     INTEGER NOT NULL DEFAULT 0,
+	lang    TEXT NOT NULL DEFAULT '',
+	link    TEXT NOT NULL DEFAULT '',
+	size_mb INTEGER NOT NULL DEFAULT 0,
+	time    INTEGER NOT NULL DEFAULT 0,
+	UNIQUE (show_id, p2p, xrel_id)
+);
+CREATE INDEX watch_release_show ON watch_release(show_id);
+`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

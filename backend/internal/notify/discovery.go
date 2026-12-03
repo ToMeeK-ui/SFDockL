@@ -46,7 +46,7 @@ func entities() []entity {
 		{"button", "resume", map[string]any{"command_topic": "~/cmd", "payload_press": "resume", "icon": "mdi:play"}},
 		{"number", "limit", with(st("{{ value_json.limit_kbs }}"), "command_topic", "~/limit/set",
 			"min", 0, "max", 1000000, "step", 100, "mode", "box", "unit_of_measurement", "KB/s", "icon", "mdi:speedometer")},
-		{"event", "event", map[string]any{"state_topic": "~/event", "event_types": []string{"done", "failed", "review"}, "icon": "mdi:bell-ring-outline"}},
+		{"event", "event", map[string]any{"state_topic": "~/event", "event_types": []string{"done", "failed", "review", "watchlist"}, "icon": "mdi:bell-ring-outline"}},
 	}
 }
 

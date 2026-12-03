@@ -41,6 +41,18 @@ type Settings struct {
 	Create      Create      `json:"create"`
 	Telegram    Telegram    `json:"telegram"`
 	Plex        Plex        `json:"plex"`
+	Watchlist   Watchlist   `json:"watchlist"`
+}
+
+// Watchlist: Serien bei xREL beobachten und zeigen, welche Folgen noch fehlen. Geladen wird
+// nichts von selbst, die Liste ist nur eine Übersicht (und auf Wunsch eine Telegram-Nachricht).
+type Watchlist struct {
+	Enabled  bool `json:"enabled"`
+	Hours    int  `json:"hours"`    // so oft wird xREL nach neuen Releases gefragt
+	P2P      bool `json:"p2p"`      // auch P2P-Releases von xREL zählen
+	Telegram bool `json:"telegram"` // Nachricht, wenn eine fehlende Folge neu bei xREL auftaucht
+	MQTT     bool `json:"mqtt"`     // dasselbe als Ereignis watchlist auf <topic>/event
+	Webhook  bool `json:"webhook"`  // dasselbe als POST an notify.webhook (Standard aus, alte Empfänger kennen es nicht)
 }
 
 // Plex: Abgleich mit der eigenen Plex-Bibliothek. Nur ein Hinweis in der Warteschlange
@@ -140,10 +152,12 @@ type Speed struct {
 	LimitKBs int `json:"limit_kbs"` // 0 = unbegrenzt
 }
 
-// Verify prüft geladene Dateien gegen Prüfsummen aus der SFDL oder aus SFV-Dateien.
+// Verify prüft geladene Dateien gegen Prüfsummen aus srrDB, der SFDL oder aus SFV-Dateien.
 type Verify struct {
-	Enabled bool `json:"enabled"`
-	Retries int  `json:"retries"` // so oft werden fehlerhafte Dateien neu geladen
+	Enabled      bool `json:"enabled"`
+	Retries      int  `json:"retries"`       // so oft werden fehlerhafte Dateien neu geladen
+	SrrDB        bool `json:"srrdb"`         // Größe und CRC wie beim Scene-Original (srrDB), auch ohne Entpacken
+	SrrDBRestore bool `json:"srrdb_restore"` // fehlende NFO/SFV des Originals von srrDB holen
 }
 
 type Extract struct {
@@ -277,7 +291,7 @@ func Defaults() Settings {
 		Paths:   Paths{Watch: "/sfdl", WatchEnabled: true, WatchInterval: 10, WatchDone: "move", WatchDirs: i18n.DE, Work: "/downloads/.sfdockl", Target: "/downloads"},
 		Downloads: Downloads{MaxJobs: 2, MaxConnTotal: 6, MaxConnPerJob: 3, RespectSFDL: true,
 			Existing: "resume", DuplicateSFDL: "skip", AlreadyLoaded: "warn", SpaceCheck: true, MinFreeMB: 1024},
-		Verify: Verify{Enabled: true, Retries: 2},
+		Verify: Verify{Enabled: true, Retries: 2, SrrDB: true, SrrDBRestore: true},
 		Connection: Connection{TimeoutSec: 20, StallSec: 60, RetryMax: 10, RetryPauseSec: 30, RetryPauseMaxSec: 900, ServerFullSec: 120,
 			AutoRetry: true, AutoRetryMin: 30, AutoRetryMax: 3},
 		Extract:     Extract{Enabled: true, DeleteArchives: true, Nested: true},
@@ -289,6 +303,7 @@ func Defaults() Settings {
 		Notify:      Notify{MQTTPort: 1883, MQTTTopic: "sfdockl", Discovery: true, DiscoveryPrefix: "homeassistant"},
 		Create:      Create{Encrypt: true, MaxThreads: 3},
 		Telegram:    Telegram{Review: true},
+		Watchlist:   Watchlist{Enabled: true, Hours: 6, P2P: true, Telegram: true, MQTT: true},
 	}
 }
 
@@ -354,6 +369,7 @@ func (s *Settings) Validate() error {
 		add("downloads.skip", "val.max_len", "max", 2000)
 	}
 	rng("verify.retries", s.Verify.Retries, 0, 5)
+	rng("watchlist.hours", s.Watchlist.Hours, 1, 168)
 	c := s.Connection
 	rng("connection.timeout_sec", c.TimeoutSec, 3, 300)
 	rng("connection.stall_sec", c.StallSec, 5, 900)

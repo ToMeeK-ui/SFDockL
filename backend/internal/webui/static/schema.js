@@ -18,6 +18,7 @@ const GROUPS = [
   { key: "connection", parts: ["connection", "speed"] },
   { key: "files", parts: ["extract", "cleanup"] },
   { key: "sort", parts: ["sort", "plex"] },
+  { key: "watchlist", parts: ["watchlist"] },
   { key: "security", parts: ["security"] },
   { key: "speedreport", parts: ["speedreport"] },
   { key: "notify", parts: ["mqtt", "webhook", "telegram"], cards: true },
@@ -64,6 +65,8 @@ const FORM = [
     fields: [
       { key: "enabled", type: "bool" },
       { key: "retries", type: "number", min: 0, max: 5, when: "enabled" },
+      { key: "srrdb", type: "bool", when: "enabled" },
+      { key: "srrdb_restore", type: "bool", when: "srrdb" },
     ],
   },
   {
@@ -133,6 +136,17 @@ const FORM = [
       { key: "enabled", type: "bool" },
       { key: "url", type: "text", placeholder: "http://192.168.1.10:32400", when: "enabled" },
       { key: "token", type: "secret", when: "enabled" },
+    ],
+  },
+  {
+    key: "watchlist",
+    fields: [
+      { key: "enabled", type: "bool" },
+      { key: "hours", type: "number", min: 1, max: 168, unit: "h", when: "enabled" },
+      { key: "p2p", type: "bool", when: "enabled" },
+      { key: "telegram", type: "bool", when: "enabled" },
+      { key: "mqtt", type: "bool", when: "enabled" },
+      { key: "webhook", type: "bool", when: "enabled" },
     ],
   },
   {
@@ -256,7 +270,7 @@ export const MASK = "••••••••";
 // GROUPS oder eigene Seiten (passwords, account, keys, about).
 export const NAV = [
   { group: "load", icon: "g-load", items: ["paths", "downloads", "connection", "passwords"] },
-  { group: "after", icon: "g-after", items: ["files", "sort", "speedreport"] },
+  { group: "after", icon: "g-after", items: ["files", "sort", "watchlist", "speedreport"] },
   { group: "out", icon: "g-out", items: ["notify", "create"] },
   { group: "system", icon: "g-system", items: ["general", "security", "account", "keys", "log", "about"] },
 ];

@@ -5,6 +5,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -15,62 +16,158 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/fsutil"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/ftpdl"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/srrdb"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/verify"
 )
 
-// verifyFiles prüft alle geladenen Dateien gegen die Prüfsumme aus der SFDL oder,
-// wenn die fehlt, aus einer SFV-Datei im Arbeitsordner. Liefert die fehlerhaften Dateien.
+// verifyFiles prüft alle geladenen Dateien: zuerst gegen das Scene-Original bei srrDB (Größe
+// und CRC, gepackt oder entpackt), sonst gegen die Prüfsumme aus der SFDL oder, wenn die fehlt,
+// aus einer SFV-Datei im Arbeitsordner. Liefert die fehlerhaften Dateien.
+//
+// Weicht eine Datei von srrDB ab, passt aber zur SFDL bzw. SFV, hat der Uploader anders gepackt:
+// Die Datei ist in Ordnung, nur eben nicht wie das Original. Weichen die Größen der meisten
+// Archiv-Teile ab, wird srrDB für diesen Download gar nicht verwendet.
 func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File, error) {
 	files, err := m.st.Files(ctx, j.ID)
 	if err != nil {
 		return nil, err
 	}
 	sfv := m.sfvSums(j)
+	scene := m.sceneIndexFor(ctx, j, m.Settings())
+	if scene != nil && m.repacked(j, files, scene) {
+		m.note(j.ID, "info", i18n.R("jl.srr_other"))
+		m.saveScene(ctx, j, &sceneHint{Checked: time.Now().Unix(), State: SceneOther})
+		scene = nil
+	}
 	t0 := time.Now()
 	var bad []*store.File
-	var ok, none int
-	for i := range files {
-		f := &files[i]
-		if !f.Selected || (f.Status != "done" && f.Status != "skipped") {
-			continue
-		}
-		want := verify.Sum{Type: f.HashType, Value: f.Hash}
-		src := "SFDL"
-		if f.Hash == "" {
-			v, found := sfv[strings.ToLower(f.Rel)]
-			if !found {
-				none++
-				continue
-			}
-			want, src = verify.Sum{Type: "CRC", Value: v}, "SFV"
-		}
+	var ok, none, sceneOK, sceneBad, other int
+	check := func(f *store.File, want verify.Sum) (good bool, got string, skip bool, err error) {
 		local, err := fsutil.Join(j.WorkDir, f.Rel)
 		if err != nil {
-			return nil, withKind(ftpdl.KindLocalIO, err)
+			return false, "", false, withKind(ftpdl.KindLocalIO, err)
 		}
-		good, got, err := verify.File(ctx, local, want, nil)
+		good, got, err = verify.File(ctx, local, want, nil)
 		switch {
 		case errors.Is(err, verify.ErrUnsupported):
 			m.debugf(j.ID, "%s not verified: %v", path.Base(f.Rel), err)
+			return false, "", true, nil
+		case err != nil && ctx.Err() != nil:
+			return false, "", false, context.Cause(ctx)
+		case err != nil:
+			return false, "", false, withKind(ftpdl.KindLocalIO, err)
+		}
+		return good, got, false, nil
+	}
+	for i := range files {
+		f := &files[i]
+		if sf, found := scene.lookup(f.Rel); found {
+			scene.mark(sf.Name) // auch abgewählte Dateien fehlen nicht
+		}
+		if !f.Selected || (f.Status != "done" && f.Status != "skipped") {
+			continue
+		}
+		// Prüfsumme des Uploaders: aus der SFDL, sonst aus einer SFV.
+		alt, altSrc := verify.Sum{Type: f.HashType, Value: f.Hash}, "SFDL"
+		if f.Hash == "" {
+			alt, altSrc = verify.Sum{}, ""
+			if v, found := sfv[strings.ToLower(f.Rel)]; found {
+				alt, altSrc = verify.Sum{Type: "CRC", Value: v}, "SFV"
+			}
+		}
+		if sf, found := scene.lookup(f.Rel); found {
+			want := verify.Sum{Type: "CRC", Value: sf.CRC}
+			good, got, skip := false, "", false
+			if size := fileSize(j, f); sf.Size > 0 && size != sf.Size {
+				got = fmt.Sprintf("size %d instead of %d", size, sf.Size)
+			} else {
+				if good, got, skip, err = check(f, want); err != nil {
+					return nil, err
+				}
+			}
+			if good || skip {
+				ok++
+				sceneOK++
+				continue
+			}
+			if altSrc != "" {
+				good2, _, skip2, err := check(f, alt)
+				if err != nil {
+					return nil, err
+				}
+				if good2 && !skip2 {
+					m.debugf(j.ID, "%s: differs from srrDB (%s), but matches %s: packed differently", path.Base(f.Rel), got, altSrc)
+					ok++
+					other++
+					continue
+				}
+			}
+			m.note(j.ID, "warn", i18n.R("jl.checksum_bad", "file", path.Base(f.Rel)))
+			m.debugf(j.ID, "%s: CRC from srrDB expected %s, got %s", path.Base(f.Rel), sf.CRC, got)
+			bad = append(bad, f)
+			sceneBad++
+			continue
+		}
+		if altSrc == "" {
 			none++
 			continue
-		case err != nil && ctx.Err() != nil:
-			return nil, context.Cause(ctx)
-		case err != nil:
-			return nil, withKind(ftpdl.KindLocalIO, err)
+		}
+		good, got, skip, err := check(f, alt)
+		if err != nil {
+			return nil, err
+		}
+		if skip {
+			none++
+			continue
 		}
 		if good {
 			ok++
 			continue
 		}
 		m.note(j.ID, "warn", i18n.R("jl.checksum_bad", "file", path.Base(f.Rel)))
-		m.debugf(j.ID, "%s: %s from %s expected %s, got %s", path.Base(f.Rel), want.Type, src, want.Value, got)
+		m.debugf(j.ID, "%s: %s from %s expected %s, got %s", path.Base(f.Rel), alt.Type, altSrc, alt.Value, got)
 		bad = append(bad, f)
 	}
 	m.note(j.ID, "info", i18n.R("jl.verified", "ok", ok, "bad", len(bad), "none", none))
+	m.finishScene(ctx, j, scene, sceneOK, sceneBad, other)
 	m.debugf(j.ID, "Verifying took %s", time.Since(t0).Round(time.Millisecond))
 	return bad, nil
+}
+
+// fileSize: Größe der geladenen Datei (-1 = nicht lesbar).
+func fileSize(j *store.Job, f *store.File) int64 {
+	local, err := fsutil.Join(j.WorkDir, f.Rel)
+	if err != nil {
+		return -1
+	}
+	st, err := os.Stat(local)
+	if err != nil {
+		return -1
+	}
+	return st.Size()
+}
+
+// repacked: Weichen die Größen der meisten Archiv-Teile von srrDB ab, hat der Uploader neu
+// gepackt (andere Teilgröße). Dann hilft srrDB nicht, und es wird wie bisher geprüft.
+func (m *Manager) repacked(j *store.Job, files []store.File, scene *sceneIndex) bool {
+	var vols, off int
+	for i := range files {
+		f := &files[i]
+		sf, found := scene.lookup(f.Rel)
+		if !found || !f.Selected || !srrdb.IsVolume(sf.Name) || sf.Size <= 0 || (f.Status != "done" && f.Status != "skipped") {
+			continue
+		}
+		vols++
+		if fileSize(j, f) != sf.Size {
+			off++
+		}
+	}
+	if vols >= 2 && off*2 > vols {
+		m.debugf(j.ID, "srrDB: %d of %d archive parts differ in size, packed differently", off, vols)
+		return true
+	}
+	return false
 }
 
 // sfvSums liest alle SFV-Dateien im Arbeitsordner. Schlüssel ist der Pfad relativ zum
@@ -110,6 +207,7 @@ func (m *Manager) sfvSums(j *store.Job) map[string]string {
 // verifyStep prüft und lädt fehlerhafte Dateien bis zu s.Verify.Retries Mal neu.
 func (m *Manager) verifyStep(ctx context.Context, j *store.Job, r *run) error {
 	s := m.Settings()
+	defer m.forgetScene(j.ID)
 	for round := 0; ; round++ {
 		m.setStep(ctx, j, r, StepVerify)
 		bad, err := m.verifyFiles(ctx, j)
@@ -117,6 +215,7 @@ func (m *Manager) verifyStep(ctx context.Context, j *store.Job, r *run) error {
 			return err
 		}
 		if len(bad) == 0 {
+			m.restoreScene(ctx, j, s)
 			return nil
 		}
 		if round >= s.Verify.Retries {

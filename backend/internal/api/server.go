@@ -21,6 +21,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/jobs"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/notify"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/watchlist"
 )
 
 // Server bündelt alles, was die Handler brauchen.
@@ -47,6 +48,8 @@ type Server struct {
 	TelegramStatus func() any
 	// Notify prüft MQTT, Webhook und Telegram für die Test-Knöpfe (nil = nicht verfügbar).
 	Notify *notify.Service
+	// Watch ist die Watchlist (nil = nicht verfügbar).
+	Watch *watchlist.Service
 }
 
 // New legt den Server an. web ist der Ordner mit der Oberfläche (index.html, app.js, …).
@@ -87,6 +90,12 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/v1/queue/order", s.require(ctl, s.queueOrder))
 	mux.HandleFunc("GET /api/v1/history", s.require(ctl, s.history))
 	mux.HandleFunc("GET /api/v1/history/stats", s.require(ctl, s.historyStats))
+	mux.HandleFunc("GET /api/v1/watchlist", s.require(ctl, s.watchList))
+	mux.HandleFunc("GET /api/v1/watchlist/search", s.require(ctl, s.watchSearch))
+	mux.HandleFunc("POST /api/v1/watchlist", s.require(ctl, s.watchAdd))
+	mux.HandleFunc("POST /api/v1/watchlist/refresh", s.require(ctl, s.watchRefresh))
+	mux.HandleFunc("PATCH /api/v1/watchlist/{id}", s.require(ctl, s.watchPatch))
+	mux.HandleFunc("DELETE /api/v1/watchlist/{id}", s.require(ctl, s.watchDelete))
 
 	mux.HandleFunc("GET /api/v1/settings", s.require(ctl, s.userOnly(s.getSettings)))
 	mux.HandleFunc("PUT /api/v1/settings", s.require(ctl, s.userOnly(s.putSettings)))

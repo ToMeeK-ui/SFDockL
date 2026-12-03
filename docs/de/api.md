@@ -222,6 +222,17 @@ curl -s -H "X-API-Key: sfd_…" http://<host>/api/v1/jobs \
 
 Die Durchschnittsgeschwindigkeit über die gesamte Ladezeit ist `dl_bytes / (dl_ms / 1000)` in Bytes pro Sekunde. `dl_median` ist der Median der Geschwindigkeiten der einzelnen fertigen Downloads (Bytes pro Sekunde, 0 ohne Messung) – ihn zeigt die Oberfläche, weil einzelne lange, langsame Downloads ihn nicht herunterziehen.
 
+## Watchlist
+
+| Aufruf | Bedeutung |
+| --- | --- |
+| `GET /watchlist` | alle Serien mit Staffeln, Folgen und ihrem Zustand (`have`, `plex`, `queue`, `missing`, `none`), dazu `missing`, `have`, `total` je Serie |
+| `GET /watchlist/search?q=Name` | Serien bei xREL suchen, liefert `[{id, title, link, imdb, genre}]` |
+| `POST /watchlist` | Serie aufnehmen: `{"ext_id": "…", "title": "…", "link": "…", "imdb": "tt…", "res": 1080, "lang": "german"}` (`res` 0, 720, 1080 oder 2160; `lang` leer, `german` oder `english`) |
+| `PATCH /watchlist/{id}` | Qualität und Sprache ändern: `{"res": 2160, "lang": ""}` |
+| `DELETE /watchlist/{id}` | Serie von der Watchlist nehmen |
+| `POST /watchlist/refresh` | xREL jetzt für alle Serien fragen |
+
 ## Live-Ereignisse
 
 `GET /events` ist ein Server-Sent-Events-Strom. Er schickt zuerst `hello` mit dem ganzen Stand und danach nur noch Änderungen, höchstens viermal pro Sekunde:

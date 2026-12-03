@@ -349,7 +349,7 @@ func (s *Service) publishState(ctx context.Context, force bool) {
 
 // Message ist ein Ereignis für MQTT (<topic>/event) und den Webhook.
 type Message struct {
-	Event    string `json:"event_type"` // done, failed, review
+	Event    string `json:"event_type"` // done, failed, review (watchlist kommt über MQTTEvent)
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
 	Category string `json:"category,omitempty"`
@@ -418,10 +418,23 @@ func (s *Service) event(ctx context.Context, ev jobs.Event) {
 		}
 	}
 	if set.Notify.Webhook != "" {
-		go s.webhook(set.Notify.Webhook, msg)
+		go s.webhook(set.Notify.Webhook, msg.Event, WebhookBody{Event: msg.Event, Job: msg, Version: s.version})
 	}
 	go s.telegramEvent(msg, set)
 	s.publishState(ctx, true)
+}
+
+// MQTTEvent schickt ein eigenes Ereignis (z. B. von der Watchlist) an <topic>/event.
+// v braucht das Feld event_type aus der Discovery. Ohne Verbindung passiert nichts.
+func (s *Service) MQTTEvent(v any) {
+	cli, n := s.client()
+	if cli == nil {
+		return
+	}
+	b, _ := json.Marshal(v)
+	if err := cli.Publish(n.MQTTTopic+"/event", b, false); err != nil {
+		s.log.Warn("MQTT event not sent", "event", "watchlist", "err", err)
+	}
 }
 
 // errorText: Fehler eines Jobs in der Sprache lang (Rückfall: deutscher Text).
@@ -453,25 +466,39 @@ type WebhookBody struct {
 	Version string  `json:"version"`
 }
 
-func (s *Service) webhook(u string, msg Message) {
-	code, err := s.postWebhook(context.Background(), u, msg)
+// WatchlistBody ist der Inhalt des POST an den Webhook bei neuen Folgen der Watchlist.
+type WatchlistBody struct {
+	Event     string `json:"event"` // immer watchlist
+	Watchlist any    `json:"watchlist"`
+	Version   string `json:"version"`
+}
+
+// WebhookWatchlist schickt neue Folgen der Watchlist an den Webhook (leer = aus).
+func (s *Service) WebhookWatchlist(v any) {
+	if u := s.src.Settings().Notify.Webhook; u != "" {
+		s.webhook(u, "watchlist", WatchlistBody{Event: "watchlist", Watchlist: v, Version: s.version})
+	}
+}
+
+func (s *Service) webhook(u, event string, body any) {
+	code, err := s.postWebhook(context.Background(), u, body)
 	switch {
 	case errors.Is(err, errBadURL):
 		s.log.Warn("Webhook not sent", "err", "invalid URL")
 	case err != nil:
-		s.log.Warn("Webhook failed", "event", msg.Event, "job", msg.ID, "err", err)
+		s.log.Warn("Webhook failed", "event", event, "err", err)
 	case code >= 300:
-		s.log.Warn("Webhook failed", "event", msg.Event, "job", msg.ID, "status", code)
+		s.log.Warn("Webhook failed", "event", event, "status", code)
 	default:
-		s.log.Debug("Webhook sent", "event", msg.Event, "job", msg.ID, "status", code)
+		s.log.Debug("Webhook sent", "event", event, "status", code)
 	}
 }
 
 var errBadURL = errors.New("invalid URL")
 
-// postWebhook schickt msg an u. Fehler enthalten nie die URL (sie kann einen Schlüssel enthalten).
-func (s *Service) postWebhook(ctx context.Context, u string, msg Message) (int, error) {
-	b, _ := json.Marshal(WebhookBody{Event: msg.Event, Job: msg, Version: s.version})
+// postWebhook schickt body als JSON an u. Fehler enthalten nie die URL (sie kann einen Schlüssel enthalten).
+func (s *Service) postWebhook(ctx context.Context, u string, body any) (int, error) {
+	b, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u, bytes.NewReader(b))
 	if err != nil {
 		return 0, errBadURL

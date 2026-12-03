@@ -22,10 +22,11 @@ var ErrUnknownKind = errors.New("kind must be movie, tv or empty")
 
 // jobMeta sind weitere Angaben je Job (Spalte meta).
 type jobMeta struct {
-	Kind    string    `json:"kind,omitempty"`     // movie oder tv, von Hand gesetzt
-	NfoIMDb string    `json:"nfo_imdb,omitempty"` // IMDb-ID aus der NFO des Releases
-	Plex    *plexHint `json:"plex,omitempty"`     // Abgleich mit der Plex-Bibliothek
-	Spread  bool      `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
+	Kind    string     `json:"kind,omitempty"`     // movie oder tv, von Hand gesetzt
+	NfoIMDb string     `json:"nfo_imdb,omitempty"` // IMDb-ID aus der NFO des Releases
+	Plex    *plexHint  `json:"plex,omitempty"`     // Abgleich mit der Plex-Bibliothek
+	Spread  bool       `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
+	Scene   *sceneHint `json:"scene,omitempty"`    // Prüfung gegen srrDB
 }
 
 func metaOf(j *store.Job) jobMeta {

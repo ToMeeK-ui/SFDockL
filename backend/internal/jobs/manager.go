@@ -23,6 +23,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/plex"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/redact"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/srrdb"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/tmdb"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/xrel"
@@ -71,8 +72,10 @@ type Manager struct {
 	xr       *xrel.Client
 	tm       *tmdb.Client
 	px       *plex.Client
-	resortMu sync.Mutex          // Prüfen und Anmelden beim Neu-Einsortieren nacheinander
-	moving   map[int64]*moveProg // fertige Downloads, die gerade im Hintergrund neu einsortiert werden (unter mu)
+	sr       *srrdb.Client
+	scene    map[int64]*srrdb.Release // Antworten von srrDB, solange ein Job prüft (unter mu)
+	resortMu sync.Mutex               // Prüfen und Anmelden beim Neu-Einsortieren nacheinander
+	moving   map[int64]*moveProg      // fertige Downloads, die gerade im Hintergrund neu einsortiert werden (unter mu)
 }
 
 // run ist der Laufzeitzustand eines aktiven Jobs.
@@ -99,13 +102,20 @@ func New(st *store.Store, hub *Hub, s config.Settings, log *slog.Logger) *Manage
 		log = slog.Default()
 	}
 	m := &Manager{st: st, hub: hub, log: log, running: map[int64]*run{}, moving: map[int64]*moveProg{}, wake: make(chan struct{}, 1), srvSlots: map[string]*sem{},
-		conns: newSem(s.Downloads.MaxConnTotal), limiter: rate.NewLimiter(rate.Inf, 1<<20), xr: xrel.New("SFDockL"), tm: tmdb.New("SFDockL"), px: plex.New()}
+		conns: newSem(s.Downloads.MaxConnTotal), limiter: rate.NewLimiter(rate.Inf, 1<<20), xr: xrel.New("SFDockL"), tm: tmdb.New("SFDockL"), px: plex.New(),
+		sr: srrdb.New("SFDockL"), scene: map[int64]*srrdb.Release{}}
 	m.applySettings(s)
 	return m
 }
 
 // Hub liefert den Ereignis-Verteiler.
 func (m *Manager) Hub() *Hub { return m.hub }
+
+// Xrel liefert den xREL-Client der Jobs (die Watchlist nutzt ihn mit, eine gemeinsame Grenze).
+func (m *Manager) Xrel() *xrel.Client { return m.xr }
+
+// Plex liefert den Plex-Client der Jobs (gemeinsamer Index der Bibliothek).
+func (m *Manager) Plex() *plex.Client { return m.px }
 
 // Settings liefert eine Kopie der aktuellen Einstellungen.
 func (m *Manager) Settings() config.Settings {

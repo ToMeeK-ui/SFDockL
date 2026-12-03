@@ -149,6 +149,34 @@ func (c *Client) Find(ctx context.Context, base, token string, q Query) (*Match,
 	return m, nil
 }
 
+// Episode ist eine Folge in Plex mit der besten Auflösung.
+type Episode struct {
+	Season, Episode, Res int
+}
+
+// ShowEpisodes sucht eine Serie (q.Kind wird TV) und liefert alle ihre Folgen.
+// found = false: Die Serie ist nicht in der Bibliothek.
+func (c *Client) ShowEpisodes(ctx context.Context, base, token string, q Query) (title string, eps []Episode, found bool, err error) {
+	ix, err := c.index(ctx, base, token)
+	if err != nil {
+		return "", nil, false, err
+	}
+	q.Kind = TV
+	item, _ := ix.lookup(q)
+	if item == nil {
+		return "", nil, false, nil
+	}
+	list, err := c.episodes(ctx, base, token, item.Key)
+	if err != nil {
+		return "", nil, false, err
+	}
+	eps = make([]Episode, 0, len(list))
+	for _, e := range list {
+		eps = append(eps, Episode{Season: e.season, Episode: e.episode, Res: e.res})
+	}
+	return item.Title, eps, true, nil
+}
+
 func (ix *index) lookup(q Query) (*Item, string) {
 	ok := func(it *Item) bool { return q.Kind == "" || it.Kind == q.Kind }
 	if q.IMDb != "" {
