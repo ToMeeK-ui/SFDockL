@@ -8,6 +8,12 @@ Nur offene Punkte. Erledigte Punkte werden gelöscht.
 - **Screenshots** nur auf Englisch, per `py -3 tools/demo/record.py` nach `docs/bilder/en/`.
 - **Nur eigener Code.** Fremder Code nur mit passender Lizenz und Hinweis (Kopf-Kommentar + `THIRD_PARTY.md`), bisher nur Teile aus SFDL.NET (MIT).
 
+## Wünsche ToMeeK (03.12.2026, Plan je Punkt vorher abstimmen)
+
+1. **Prüfsummenfehler selbst entscheiden:** Schlägt die Prüfsumme (SFV/srrDB) fehl, gibt es heute keine Wahl. Gewünscht: am Job „Trotzdem behalten und einsortieren“ oder „Verwerfen“ (bzw. neu laden) anbieten.
+2. **Doppelte SFDL erkennen:** Lädt eine SFDL schon (oder steht in der Warteschlange), darf dieselbe nicht nochmal hinzugefügt werden – weder per Hochladen noch über Auto-Load. Hinweis statt zweitem Job.
+3. **Speedreport-Vorlage im SFDockL-Stil per BBCode:** eigene Vorlage für den Speedreport, die zum SFDockL-Auftritt passt und als BBCode ausgegeben wird.
+
 ## Oberfläche (aus der Design- und Technikprüfung von 0.1.16)
 
 ### Als Nächstes (Plan je Punkt vorher abstimmen)
