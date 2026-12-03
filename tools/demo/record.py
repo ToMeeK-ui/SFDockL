@@ -25,7 +25,7 @@ PASSWORD = "demo-passwort"  # see backend/cmd/demo
 
 LANG = "en"
 # Settings pages that get their own image (settings-<page>.png)
-SECTIONS = ["paths", "downloads", "connection", "files", "sort", "security", "speedreport", "notify", "log"]
+SECTIONS = ["paths", "downloads", "connection", "files", "sort", "watchlist", "security", "speedreport", "notify", "log"]
 
 # Texts that end up in the screenshots
 TEXT = {"line": "1 Gbit/50 fiber", "by": "Family archive", "keys": [("Phone shortcut", "upload"), ("Home Assistant", "control")],
@@ -35,6 +35,9 @@ DAYS_AGO = [150, 63, 34, 13, 1, 95]
 # Local paths are replaced by the container paths before the screenshots.
 # Same layout as deploy/docker-compose.yml: one mount for everything.
 CONTAINER = {"sfdl": "/sfdl", "work": "/media/Download/.sfdockl", "target": "/media/Download", "media": "/media"}
+# Watchlist: made-up series (title, episodes per season, episodes already downloaded per season).
+# They go straight into the database, so xREL is never asked.
+SHOWS = [("Backyard Builders", [8, 4], [5, 0]), ("Garden Gnome Mysteries", [6], [6]), ("The Neighborhood Watch", [10, 6], [10, 3])]
 
 
 def log(*a):
@@ -212,6 +215,7 @@ def record(browser, out):
         s["speedreport"].update(connection=TEXT["line"], user=TEXT["by"])
         # Sort into the demo media folder, without asking xREL on the internet; "To review" comes later
         s["sort"].update(media_dir=os.path.join(d, "media"), xrel=False, review="never")
+        s["verify"]["srrdb"] = False  # the demo releases are not on srrDB
         api.call("PUT", "/settings", s)
         for name, scope in TEXT["keys"]:
             api.call("POST", "/apikeys", {"name": name, "scope": scope})
@@ -262,6 +266,7 @@ def record(browser, out):
         else:
             raise SystemExit('download did not reach "To review"')
         s["sort"].update(review="unsure", xrel=True)  # back to the defaults for the settings images
+        s["verify"]["srrdb"] = True
         s["downloads"] = dl
         api.call("PUT", "/settings", s)
         app.terminate()
@@ -290,6 +295,12 @@ def record(browser, out):
         browser.wait(".sheet [data-act='sort']")
         browser.shot(img("review"))
 
+        watchlist(os.path.join(cfg, "sfdockl.db"))
+        browser.open("#/watchlist")
+        browser.wait(".wl-card .wl-title", "e.click()")
+        browser.wait(".wl-body")
+        browser.shot(img("watchlist"))
+
         browser.open("#/settings/passwords")
         browser.wait(".row[data-id]")
         browser.shot(img("passwords"))
@@ -315,6 +326,30 @@ def record(browser, out):
         ftp.terminate()
         app.wait()
         ftp.wait()
+
+
+def watchlist(db):
+    """Puts the made-up SHOWS on the watchlist: releases as if from xREL, some episodes as finished downloads."""
+    con = sqlite3.connect(db)
+    now = int(time.time())
+    for n, (title, seasons, have) in enumerate(SHOWS, 1):
+        dot = title.replace(" ", ".")
+        cur = con.execute("INSERT INTO watch_show (ext_id,title,res,lang,created,checked,synced) VALUES (?,?,1080,'english',?,?,1)",
+                          (f"demo{n}", title, now - 40 * 86400, now))
+        show = cur.lastrowid
+        age = 0
+        for season, (eps, got) in enumerate(zip(seasons, have), 1):
+            for ep in range(1, eps + 1):
+                name = f"{dot}.S{season:02d}E{ep:02d}.1080p.WEB.h264-DEMO"
+                age += 1
+                t = now - (len(seasons) * 12 - age) * 3 * 86400
+                con.execute("INSERT INTO watch_release (show_id,xrel_id,dirname,season,episode,res,lang,size_mb,time) VALUES (?,?,?,?,?,1080,'english',?,?)",
+                            (show, f"d{n}-{season}-{ep}", name, season, ep, 1400 + ep * 37, t))
+                if ep <= got:
+                    con.execute("INSERT INTO job (name,status,created,finished) VALUES (?,'done',?,?)", (name, t + 3600, t + 7200))
+    con.commit()
+    con.close()
+    log("   watchlist filled")
 
 
 def tidy(d, db):

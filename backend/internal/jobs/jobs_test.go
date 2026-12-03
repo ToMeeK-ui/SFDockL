@@ -74,13 +74,15 @@ func setupLog(t *testing.T, change func(*config.Settings), log *slog.Logger) *en
 	s.Sort.Enabled = false
 	s.Sort.Xrel = false
 	s.Sort.MediaDir = filepath.Join(dir, "media")
+	s.Verify.SrrDB = false // srrDB nur in den Tests dafür (scene_test.go)
 	if change != nil {
 		change(&s)
 	}
 	e := &env{t: t, st: st, srv: testftp.Start(t), target: s.Paths.Target, work: s.Paths.Work, done: make(chan error, 1)}
 	e.m = New(st, NewHub(), s, log)
-	e.m.xr.Base = "http://127.0.0.1:1"                                          // nie das echte xREL
-	e.m.tm.Base, e.m.tm.ImageBase = "http://127.0.0.1:1", "http://127.0.0.1:1/" // nie das echte TMDB
+	e.m.xr.Base = "http://127.0.0.1:1"                                                     // nie das echte xREL
+	e.m.tm.Base, e.m.tm.ImageBase = "http://127.0.0.1:1", "http://127.0.0.1:1/"            // nie das echte TMDB
+	e.m.sr.Base, e.m.sr.DLBase, e.m.sr.Gap = "http://127.0.0.1:1", "http://127.0.0.1:1", 0 // nie das echte srrDB
 	ctx, cancel := context.WithCancel(context.Background())
 	e.cancel = cancel
 	go func() { e.done <- e.m.Run(ctx) }()

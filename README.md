@@ -27,7 +27,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 - Network errors in plain words instead of error codes
 
 ### After the download
-- **Verifies** against the checksums from the SFDL or from SFV files, bad files are downloaded again
+- **Verifies** against the scene original on **srrDB** (size and CRC, even without extracting), the checksums from the SFDL or from SFV files, bad files are downloaded again; reports missing archive parts and restores a missing NFO/SFV
 - **Extracts** RAR (multi-part and RAR5 too), ZIP and 7z, nested as well, with archive passwords
 - **Cleans up** SFV, NFO, samples and unwanted files, sets permissions
 - **Sorts** into your categories (movies, series, documentaries …) by rules, with details from **xREL** (scene and P2P) and **TMDB** (found via IMDb, NFO or name)
@@ -37,6 +37,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 ### Queue and history
 - **Queue** with priority, your own order, pause for single downloads or all of them, category picked straight from a list
 - **History** with search and statistics (median speed, totals)
+- **Watchlist** for series: shows which episodes are still missing according to xREL (checked against history and Plex), with a Telegram message, MQTT event or webhook for a new episode if you like
 - **Speedreport** as BBCode, with your own template and placeholders
 - **Live view** in the browser, on your phone too
 

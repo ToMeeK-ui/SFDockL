@@ -27,7 +27,7 @@ Du legst eine SFDL-Datei ab, SFDockL lädt die Dateien vom FTP-Server, prüft si
 - Netzfehler im Klartext statt Fehlercodes
 
 ### Nach dem Laden
-- **Prüft** gegen die Prüfsummen aus der SFDL oder aus SFV-Dateien, fehlerhafte Dateien werden neu geladen
+- **Prüft** gegen das Scene-Original bei **srrDB** (Größe und CRC, auch ohne Entpacken), die Prüfsummen aus der SFDL oder aus SFV-Dateien, fehlerhafte Dateien werden neu geladen; meldet fehlende Archiv-Teile und holt eine fehlende NFO/SFV nach
 - **Entpackt** RAR (auch mehrteilig und RAR5), ZIP und 7z, auch verschachtelt, mit Entpack-Passwörtern
 - **Räumt auf:** SFV, NFO, Samples und unerwünschte Dateien, setzt Rechte
 - **Sortiert ein** in deine Kategorien (Filme, Serien, Dokus …) über Regeln, mit Angaben von **xREL** (Szene und P2P) und **TMDB** (gefunden über IMDb, NFO oder Name)
@@ -37,6 +37,7 @@ Du legst eine SFDL-Datei ab, SFDockL lädt die Dateien vom FTP-Server, prüft si
 ### Warteschlange und Verlauf
 - **Warteschlange** mit Priorität, eigener Reihenfolge, Pause für einzelne Downloads oder alle, Kategorie direkt aus einer Liste wählen
 - **Verlauf** mit Suche und Statistik (Median-Geschwindigkeit, Summen)
+- **Watchlist** für Serien: zeigt, welche Folgen laut xREL noch fehlen (abgeglichen mit Verlauf und Plex), auf Wunsch mit Telegram-Nachricht, MQTT-Ereignis oder Webhook bei einer neuen Folge
 - **Speedreport** als BBCode, mit eigener Vorlage und Platzhaltern
 - **Live-Anzeige** im Browser, auch auf dem Handy
 

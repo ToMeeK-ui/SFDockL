@@ -31,6 +31,9 @@ const (
 // ErrLimited: Grenze erreicht, später erneut versuchen.
 var ErrLimited = errors.New("xrel: rate limit reached, try again later")
 
+// ErrBadID: keine gültige ID von xREL.
+var ErrBadID = errors.New("xrel: invalid id")
+
 // Info ist das, was SFDockL von xREL speichert und anzeigt.
 type Info struct {
 	NotFound  bool    `json:"not_found,omitempty"` // xREL kennt den Namen nicht

@@ -83,6 +83,24 @@ func (s *Service) applyTelegram(t config.Telegram, px string) {
 	}(s.tgDone)
 }
 
+// TelegramText schickt eine Nachricht (HTML) an alle freigegebenen Chats, z. B. von der Watchlist.
+// text baut sie in der Sprache der Benachrichtigungen. Ohne laufenden Bot passiert nichts.
+func (s *Service) TelegramText(text func(lang string) string) {
+	bot, cfg := s.tgConfig()
+	chats := cfg.ChatIDs()
+	if bot == nil || len(chats) == 0 {
+		return
+	}
+	msg := text(lang(s.src.Settings()))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	for _, c := range chats {
+		if _, err := bot.Send(ctx, c, msg, nil); err != nil {
+			s.log.Warn("Telegram message not sent", "event", "watchlist", "err", redact.Default.Clean(err.Error()))
+		}
+	}
+}
+
 func (s *Service) tgConfig() (*telegram.Bot, config.Telegram) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

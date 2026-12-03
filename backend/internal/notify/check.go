@@ -36,7 +36,7 @@ func (s *Service) CheckMQTT(ctx context.Context, n config.Notify, proxy string) 
 
 // CheckWebhook schickt das Ereignis „test“ an u. Rückgabe: HTTP-Status.
 func (s *Service) CheckWebhook(ctx context.Context, u string) (int, error) {
-	return s.postWebhook(ctx, u, Message{Event: "test", Name: "SFDockL"})
+	return s.postWebhook(ctx, u, WebhookBody{Event: "test", Job: Message{Event: "test", Name: "SFDockL"}, Version: s.version})
 }
 
 // ChatResult: Ergebnis der Testnachricht an einen Chat (Error leer = angekommen).

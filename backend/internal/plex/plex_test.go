@@ -104,3 +104,17 @@ func TestReleaseRes(t *testing.T) {
 		}
 	}
 }
+
+func TestShowEpisodes(t *testing.T) {
+	srv := fakePlex(t)
+	defer srv.Close()
+	c := New()
+	title, eps, found, err := c.ShowEpisodes(context.Background(), srv.URL, token, Query{Titles: []string{"Game of Thrones"}})
+	if err != nil || !found || title != "Game of Thrones" || len(eps) != 2 || eps[1] != (Episode{Season: 1, Episode: 2, Res: 2160}) {
+		t.Fatalf("%q %+v %v %v", title, eps, found, err)
+	}
+	// Ein Film mit passendem Titel ist keine Serie.
+	if _, _, found, err := c.ShowEpisodes(context.Background(), srv.URL, token, Query{IMDb: "tt0133093", Titles: []string{"Matrix"}}); err != nil || found {
+		t.Fatalf("Film als Serie: %v %v", found, err)
+	}
+}

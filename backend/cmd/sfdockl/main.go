@@ -27,6 +27,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/secret"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/watch"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/watchlist"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/webui"
 )
 
@@ -124,11 +125,21 @@ func run(listen string) error {
 	srv.MQTTStatus = func() any { return nt.Status() }
 	srv.TelegramStatus = func() any { return nt.TelegramStatus() }
 	srv.Notify = nt
+	wl := watchlist.New(st, m, m.Xrel(), m.Plex(), log)
+	wl.Telegram = func(text func(lang string) string) {
+		if m.Settings().Telegram.Enabled {
+			nt.TelegramText(text)
+		}
+	}
+	wl.MQTT = func(f watchlist.Found) { nt.MQTTEvent(f) }
+	wl.Webhook = func(f watchlist.Found) { go nt.WebhookWatchlist(f) }
+	srv.Watch = wl
 	srv.OnSettings = func(s config.Settings) {
 		setLevel(level, s.Maintenance.LogLevel)
 		go diagnose(log, s)
 		go nt.Apply(s)
 		w.Kick()
+		wl.Forget(0)
 	}
 	hs := &http.Server{
 		Addr: listen, Handler: srv.Handler(),
@@ -140,6 +151,7 @@ func run(listen string) error {
 	go func() { done <- m.Run(ctx) }()
 	go w.Run(ctx)
 	go nt.Run(ctx)
+	go wl.Run(ctx)
 	go maintenance(ctx, st, m, log)
 	go func() {
 		<-ctx.Done()
