@@ -730,7 +730,7 @@ export default {
   "val.duplicate": "appears twice",
   "val.no_dotdot": "“..” is not allowed",
   "val.regex": "invalid expression in line {line}",
-  "sr.template": "[b][color=#FFB547]{name}[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n📦 {{[b]Uploader:[/b] [i]{uploader}[/i]}}{•}{{[b]Files:[/b] {files}}}{•}{{[b]Size:[/b] {size}}}\n⚡ {{[b]Speed:[/b] [color=#FFB547][b]{speed}[/b][/color] ({speed_mbit})}}{•}{{[b]Time:[/b] {time}}}{•}{{[b]Conn.:[/b] {connections}}}\n🌐 {{[b]Line:[/b] {connection}}}{•}{{[b]By:[/b] {user}}}\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n{comment}\n[i]{thanks}[/i]\n[size=1][url=https://github.com/ToMeeK-ui/SFDockL][b][color=#E8EEF6]SF[/color][color=#22D3C0]Dock[/color][color=#FFB547]L[/color][/b][/url] {version} · {date}[/size]",
+  "sr.template": "[b][color=#FFB547]{name}[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n📦 {{[b]Uploader:[/b] [i]{uploader}[/i]}}{•}{{[b]Files:[/b] {files}}}{•}{{[b]Size:[/b] {size}}}\n⚡ {{[b]Speed:[/b] [color=#FFB547][b]{speed}[/b][/color] ({speed_mbit})}}{•}{{[b]Time:[/b] {time}}}{•}{{[b]Conn.:[/b] {connections}}}\n🌐 {{[b]Line:[/b] {connection}}}{•}{{[b]By:[/b] {user}}}\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n{comment}\n[i]{thanks}[/i]\n\n[size=1][url=https://github.com/ToMeeK-ui/SFDockL][b][color=#E8EEF6]SF[/color][color=#22D3C0]Dock[/color][color=#FFB547]L[/color][/b][/url] {version} · {date}[/size]",
   "sr.thanks": "Many thanks to {uploader} for sharing!",
   "sr.uploader": "the uploader",
   "jl.sr_nothing": "Speedreport: nothing downloaded, all files were already there",

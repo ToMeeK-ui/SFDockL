@@ -18,7 +18,7 @@ func TestRender(t *testing.T) {
 	want := "[b][color=#FFB547]Film.2026[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n" +
 		"📦 [b]Dateien:[/b] 12" + Sep + "[b]Größe:[/b] 4,2 GB\n" +
 		"⚡ [b]Tempo:[/b] [color=#FFB547][b]6,7 MB/s[/b][/color] (53,3 Mbit/s)" + Sep + "[b]Zeit:[/b] 10:00 min" + Sep + "[b]Verb.:[/b] 3\n" +
-		"[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n" +
+		"[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n\n" +
 		"[size=1]" + Logo + " 1.2 · 22.11.2026 18:05[/size]"
 	if got != want {
 		t.Errorf("Standardvorlage:\n%s\nerwartet:\n%s", got, want)
