@@ -489,7 +489,7 @@ export default {
   "s.speedreport.comment": "Comment",
   "s.speedreport.comment.help": "Placeholder {comment}, e.g. notes on quality",
   "s.speedreport.template": "Custom template",
-  "s.speedreport.template.help": "Empty = default (grey). Placeholders: {name} {uploader} {files} {size} {loaded} {time} {total_time} (total incl. checking and unpacking) {speed} {speed_mbit} {connections} {user} {connection} {comment} {thanks} {date} {version} {filelist} (file list, one file per line). Lines whose placeholders are all empty are dropped.",
+  "s.speedreport.template.help": "Empty = default (grey). Placeholders: {name} {uploader} {files} {size} {loaded} {time} {total_time} (total incl. checking and unpacking) {speed} {speed_mbit} {connections} {user} {connection} {comment} {thanks} {date} {version} {filelist} (file list, one file per line). Lines whose placeholders are all empty are dropped. {{…}} is a part of a line that is dropped when its placeholders are empty; {•} is a separator that only stands between parts that are there. The SFDockL logo with a link is always added at the bottom.",
 
   "s.general": "Appearance",
   "s.general.text": "Look and language of the interface.",
@@ -730,7 +730,7 @@ export default {
   "val.duplicate": "appears twice",
   "val.no_dotdot": "“..” is not allowed",
   "val.regex": "invalid expression in line {line}",
-  "sr.template": "[center][size=5][b][color=#22D3C0]{name}[/color][/b][/size]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━[/color][/center]\n\n[b][color=#FFB547]📦 Release[/color][/b]\nUploader: [b]{uploader}[/b]\nFiles: {files} ({size})\n\n[b][color=#FFB547]⚡ Download[/color][/b]\nDownloaded: {loaded} in {time}\nSpeed: [b]avg. {speed}[/b] ({speed_mbit}) with {connections} connections\nTotal incl. checking and extracting: {total_time}\nConnection: {connection}\nDownloaded by: {user}\n{comment}\n\n[center][i]{thanks}[/i][/center]\n[center][size=1][color=#22D3C0]SFDockL[/color] {version} · {date}[/size][/center]",
+  "sr.template": "[b][color=#FFB547]{name}[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n📦 {{[b]Uploader:[/b] [i]{uploader}[/i]}}{•}{{[b]Files:[/b] {files}}}{•}{{[b]Size:[/b] {size}}}\n⚡ {{[b]Speed:[/b] [color=#FFB547][b]{speed}[/b][/color] ({speed_mbit})}}{•}{{[b]Time:[/b] {time}}}{•}{{[b]Conn.:[/b] {connections}}}\n🌐 {{[b]Line:[/b] {connection}}}{•}{{[b]By:[/b] {user}}}\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n{comment}\n[i]{thanks}[/i]\n\n[url=https://github.com/ToMeeK-ui/SFDockL][img]https://raw.githubusercontent.com/ToMeeK-ui/SFDockL/master/docs/bilder/forum/sfdockl-logo-mini.png[/img][/url] [size=1]{version} · {date}[/size]",
   "sr.thanks": "Many thanks to {uploader} for sharing!",
   "sr.uploader": "the uploader",
   "jl.sr_nothing": "Speedreport: nothing downloaded, all files were already there",

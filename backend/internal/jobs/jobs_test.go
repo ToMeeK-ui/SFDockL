@@ -26,6 +26,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/redact"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/secret"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/sfdl"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/speedreport"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/testftp"
 )
@@ -272,7 +273,8 @@ func TestFullFlow(t *testing.T) {
 	if l := e.logs(j.ID); !strings.Contains(l, "Speedreport: ") {
 		t.Fatalf("Speedreport fehlt im Log:\n%s", l)
 	}
-	if rep := e.m.Speedreport(j); !strings.Contains(rep, "[color=#22D3C0]"+relName+"[/color]") || !strings.Contains(rep, "Verbindungen") {
+	if rep := e.m.Speedreport(j); !strings.Contains(rep, "[color=#FFB547]"+relName+"[/color]") || !strings.Contains(rep, "[b]Verb.:[/b] ") ||
+		strings.Count(rep, speedreport.LogoURL) != 1 {
 		t.Fatalf("Speedreport:\n%s", rep)
 	}
 
