@@ -80,7 +80,7 @@ Außerdem können Skripte, Browser-Erweiterungen oder Automationen SFDL-Dateien 
 |---|---|
 | kein SFDL-Passwort passt | Keines der gespeicherten SFDL-Passwörter öffnet die Datei. Passwort unter **Einstellungen → SFDL-Passwörter** ergänzen und die Datei erneut hinzufügen. |
 | keine gültige SFDL-Datei | Die Datei ist keine SFDL oder beschädigt. |
-| diese SFDL ist schon in der Liste | Dieselbe Datei wurde schon einmal angenommen, sie liegt in der Warteschlange oder im Verlauf (abschaltbar: **Einstellungen → Downloads → Gleiche SFDL nochmal**). |
+| diese SFDL ist schon in der Liste | Dieselbe Datei wurde schon einmal angenommen (Warteschlange oder Verlauf), oder derselbe Release wartet bzw. lädt gerade – auch wenn die SFDL selbst eine andere Datei ist. Das gilt ebenso für Auto-Load (abschaltbar: **Einstellungen → Downloads → Gleiche SFDL nochmal**). |
 | ein Download mit diesem Namen ist schon fertig | Ein Download mit gleichem Namen ist im Verlauf als fertig eingetragen. Standard: trotzdem laden, aber mit Hinweis. |
 | Datei ist zu groß | Die Datei ist größer als **Einstellungen → Sicherheit → Größte SFDL** (Standard 4 MB). |
 
@@ -273,9 +273,11 @@ Oben die Statistik für den gewählten Zeitraum:
 Darunter die Liste mit **Suche** (Name, Uploader, Kategorie) und den Filtern **Status** (Alle, Fertig, Fehler, Abgebrochen) und **Zeitraum**. Unten lädt „Mehr laden“ ältere Einträge nach.
 Bei eingeschaltetem Einsortieren hat jeder fertige Download die Kategorie-Auswahl zum [Neu einsortieren](#neu-einsortieren).
 
-Ein Klick auf einen Eintrag öffnet die Details mit Speedreport und Protokoll. Bei fehlgeschlagenen Downloads gibt es dort **Erneut versuchen** und **Entfernen**.
+Ein Klick auf einen Eintrag öffnet die Details mit Speedreport und Protokoll. Bei fehlgeschlagenen Downloads gibt es dort **Erneut versuchen** und **Entfernen**. Passt nach allen Neuversuchen die Prüfsumme nicht, gibt es zusätzlich **Trotzdem einsortieren**: Die geladenen Dateien werden ohne neue Prüfung entpackt und einsortiert, das Protokoll vermerkt es.
 
 ![Fehlgeschlagener Download](../bilder/en/failed.png)
+
+![Prüfsummenfehler mit „Trotzdem einsortieren“](../bilder/en/failed-checksum.png)
 
 Was die Fehlermeldungen bedeuten und was du tun kannst, steht in den [Fragen und Fehlern](faq.md#fehlermeldungen).
 
@@ -288,7 +290,8 @@ Nach jedem fertigen Download erstellt SFDockL einen kurzen Bericht mit Größe, 
 ![Speedreport in den Details](../bilder/en/speedreport.png)
 
 - **Kopieren** legt den Text in die Zwischenablage, **Herunterladen** speichert ihn als Datei.
-- Im Verlauf gibt es den Speedreport auch direkt am Eintrag zum Herunterladen.
+- Im Verlauf gibt es den Speedreport auch direkt am Eintrag: mit einem Klick kopieren oder herunterladen.
+- Die Standardvorlage ist BBCode im SFDockL-Stil (Farben, Abschnitte „Release“ und „Download“). Eine eigene Vorlage ersetzt sie.
 - Auf Wunsch liegt er als `speedreport.txt` im Ordner des Downloads.
 - Server und Zugangsdaten stehen nie darin.
 

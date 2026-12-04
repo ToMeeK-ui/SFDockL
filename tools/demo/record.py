@@ -295,6 +295,12 @@ def record(browser, out):
         browser.wait(".sheet [data-act='sort']")
         browser.shot(img("review"))
 
+        bad_id = checksum_failed(os.path.join(cfg, "sfdockl.db"))
+        browser.open("#/history")
+        browser.wait(f".row[data-id='{bad_id}']", "e.click()")
+        browser.wait(".sheet [data-act='accept']")
+        browser.shot(img("failed-checksum"))
+
         watchlist(os.path.join(cfg, "sfdockl.db"))
         browser.open("#/watchlist")
         browser.wait(".wl-card .wl-title", "e.click()")
@@ -326,6 +332,36 @@ def record(browser, out):
         ftp.terminate()
         app.wait()
         ftp.wait()
+
+
+def checksum_failed(db):
+    """A download whose checksum still did not match after all retries (for "Sort in anyway")."""
+    con = sqlite3.connect(db)
+    now = int(time.time()) - 2 * 3600
+    ref = lambda key, **args: json.dumps({"key": key, "args": args} if args else {"key": key})
+    err = {"key": "jerr.detail", "args": {"kind": {"key": "kind.verify"}, "detail": {"key": "jerr.bad_files", "args": {"count": 2}}}}
+    size = 1_734_000_000
+    cur = con.execute("""INSERT INTO job (name,status,step,category,source,sfdl_name,uploader,description,host,bytes_total,bytes_done,files_total,files_done,
+        created,started,finished,error,error_kind,error_ref,attempts) VALUES (?,'failed','verify','Movies','upload',?,'Grandpa',?,'#12ca17',?,?,6,6,?,?,?,?,'verify',?,1)""",
+                      ("Grandpa.Flies.The.New.Drone.2025.1080p.HomeVideo", "Grandpa.Flies.The.New.Drone.2025.1080p.HomeVideo.sfdl",
+                       "Grandpa.Flies.The.New.Drone.2025.1080p.HomeVideo", size, size, now - 600, now - 600, now,
+                       "Checksum mismatch: Bad files: 2", json.dumps(err)))
+    job = cur.lastrowid
+    for i, (level, msg, r) in enumerate([
+            ("info", "SFDL accepted (Uploaded)", ref("jl.accepted", source={"key": "source.upload"})),
+            ("info", "Category: Movies", ref("jl.category", category="Movies")),
+            ("info", "Files: 6", ref("jl.files", count=6, size=size, todo=6)),
+            ("info", "Verified", ref("jl.verified", ok=4, bad=2, none=0)),
+            ("warn", "Downloading again", ref("jl.reload_bad", count=2, round=1, rounds=2)),
+            ("info", "Verified", ref("jl.verified", ok=4, bad=2, none=0)),
+            ("warn", "Downloading again", ref("jl.reload_bad", count=2, round=2, rounds=2)),
+            ("info", "Verified", ref("jl.verified", ok=4, bad=2, none=0)),
+            ("error", "Checksum mismatch", json.dumps(err))]):
+        con.execute("INSERT INTO job_log (job_id,ts,level,msg,ref) VALUES (?,?,?,?,?)", (job, now - 600 + i * 70, level, msg, r))
+    con.commit()
+    con.close()
+    log("   checksum failure added")
+    return job
 
 
 def watchlist(db):

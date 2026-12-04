@@ -69,6 +69,33 @@ func TestVerifyFails(t *testing.T) {
 	}
 }
 
+// Nach einem Prüfsummenfehler „Trotzdem einsortieren“: ohne neues Laden und ohne neue Prüfung fertig.
+func TestVerifyAccept(t *testing.T) {
+	e := setup(t, func(s *config.Settings) { s.Verify.Retries = 0; s.Extract.Enabled = false })
+	e.addPw("pw")
+	e.releaseWithSFV()
+	e.srv.Corrupt.Store(1000)
+	res, err := e.m.Add(context.Background(), "a.sfdl", e.sfdlFor("pw", "/pub/"+relName+"/"), "api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := e.waitFor(res.Job.ID, store.StatusFailed, 30*time.Second)
+	if err := e.m.Accept(context.Background(), j.ID); err != nil {
+		t.Fatalf("Accept: %v\nLog:\n%s", err, e.logs(j.ID))
+	}
+	j = e.waitFor(j.ID, store.StatusDone, 30*time.Second)
+	l := e.logs(j.ID)
+	if strings.Count(l, "Geprüft:") != 1 || !strings.Contains(l, "Prüfsumme ignoriert") {
+		t.Fatalf("eine Prüfung und Hinweis erwartet:\n%s", l)
+	}
+	if _, err := os.Stat(filepath.Join(e.target, relName, strings.ToLower(relName)+".zip")); err != nil {
+		t.Fatalf("nicht einsortiert: %v\nLog:\n%s", err, l)
+	}
+	if err := e.m.Accept(context.Background(), j.ID); err != ErrState {
+		t.Fatalf("fertiger Job: %v", err)
+	}
+}
+
 func TestVerifyOff(t *testing.T) {
 	e := setup(t, func(s *config.Settings) { s.Verify.Enabled = false; s.Extract.Enabled = false })
 	e.addPw("pw")

@@ -351,6 +351,16 @@ func (s *Store) FindDoneByName(ctx context.Context, name string) (*Job, error) {
 	return j, err
 }
 
+// FindOpenByName sucht einen noch offenen Job (wartet, lädt, pausiert, zu prüfen) mit gleichem Namen.
+// Fertige, fehlgeschlagene und abgebrochene zählen nicht.
+func (s *Store) FindOpenByName(ctx context.Context, name string) (*Job, error) {
+	j, err := scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE status IN ('queued','running','waiting','paused','review') AND name=? COLLATE NOCASE ORDER BY id DESC LIMIT 1", name))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	return j, err
+}
+
 // SaveJob schreibt alle veränderlichen Felder eines Jobs.
 func (s *Store) SaveJob(ctx context.Context, j *Job) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE job SET name=?,status=?,step=?,priority=?,position=?,category=?,bytes_total=?,bytes_done=?,files_total=?,files_done=?,

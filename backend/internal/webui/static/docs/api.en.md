@@ -177,6 +177,7 @@ A job has these fields, among others:
 | `POST /jobs/{id}/pause` | control | pause |
 | `POST /jobs/{id}/resume` | control | resume |
 | `POST /jobs/{id}/retry` | control | retry after an error |
+| `POST /jobs/{id}/accept` | control | after a checksum error, extract and sort in without a new check |
 | `POST /jobs/{id}/cancel` | control | cancel |
 | `GET /jobs/{id}/files` | control | the file list |
 | `GET /jobs/{id}/speedreport` | control | `{text, short, short_ref}` in the language of the report; with `?download=1` as a text file |

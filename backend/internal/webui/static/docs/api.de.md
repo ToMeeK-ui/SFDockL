@@ -177,6 +177,7 @@ Ein Job hat unter anderem diese Felder:
 | `POST /jobs/{id}/pause` | control | anhalten |
 | `POST /jobs/{id}/resume` | control | fortsetzen |
 | `POST /jobs/{id}/retry` | control | nach einem Fehler neu versuchen |
+| `POST /jobs/{id}/accept` | control | nach einem Prüfsummenfehler ohne neue Prüfung entpacken und einsortieren |
 | `POST /jobs/{id}/cancel` | control | abbrechen |
 | `GET /jobs/{id}/files` | control | die Dateiliste |
 | `GET /jobs/{id}/speedreport` | control | `{text, short, short_ref}` in der Sprache des Berichts; mit `?download=1` als Textdatei |
