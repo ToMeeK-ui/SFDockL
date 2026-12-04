@@ -14,13 +14,13 @@ func TestRender(t *testing.T) {
 	d := Data{Name: "Film.2026", Files: 12, Size: 4_200_000_000, Loaded: 4_000_000_000, Took: 10 * time.Minute,
 		Conns: 3, Version: "1.2", Date: time.Date(2026, 11, 22, 18, 5, 0, 0, time.Local)}
 	got := Render("", d)
-	for _, want := range []string{"[b]Film.2026[/b]", "Dateien: 12 (4,2 GB)", "Geladen: 4,0 GB in 10:00 min",
-		"Ø 6,7 MB/s (53,3 Mbit/s) mit 3 Verbindungen", "SFDockL 1.2 · 22.11.2026 18:05"} {
+	for _, want := range []string{"[color=#22D3C0]Film.2026[/color]", "Dateien: 12 (4,2 GB)", "Geladen: 4,0 GB in 10:00 min",
+		"Ø 6,7 MB/s[/b] (53,3 Mbit/s) mit 3 Verbindungen", "SFDockL[/color] 1.2 · 22.11.2026 18:05[/size][/center]"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("fehlt %q in\n%s", want, got)
 		}
 	}
-	for _, gone := range []string{"Uploader", "Leitung", "Geladen von", "{comment}"} {
+	for _, gone := range []string{"Uploader", "Leitung", "Geladen von", "Gesamt", "{comment}", "\n\n\n"} {
 		if strings.Contains(got, gone) {
 			t.Errorf("%q sollte wegfallen:\n%s", gone, got)
 		}
@@ -44,8 +44,8 @@ func TestRenderEnglish(t *testing.T) {
 		Conns: 3, Version: "1.2", Date: time.Date(2026, 11, 22, 18, 5, 0, 0, time.Local), Thanks: DefaultThanks(i18n.DE)}
 	got := Render("", d)
 	for _, want := range []string{"Files: 12 (4.2 GB)", "Downloaded: 4.0 GB in 10:00 min",
-		"Speed: avg. 6.7 MB/s (53.3 Mbit/s) with 3 connections", "[i]Many thanks to the uploader for sharing![/i]",
-		"SFDockL 1.2 · 11/22/2026 6:05 PM"} {
+		"Speed: [b]avg. 6.7 MB/s[/b] (53.3 Mbit/s) with 3 connections", "[i]Many thanks to the uploader for sharing![/i]",
+		"SFDockL[/color] 1.2 · 11/22/2026 6:05 PM"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("fehlt %q in\n%s", want, got)
 		}

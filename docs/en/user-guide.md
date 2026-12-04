@@ -78,7 +78,7 @@ Scripts, browser extensions or automations can also submit SFDL files via the [A
 |---|---|
 | no matching password | None of the saved SFDL passwords opens the file. Add the password under **Settings → SFDL passwords** and add the file again. |
 | is not a valid SFDL | The file is not an SFDL or it is damaged. |
-| is already in the list | The same file was accepted before, it is in the queue or in the history (can be turned off: **Settings → Downloads → Same SFDL again**). |
+| is already in the list | The same file was accepted before (queue or history), or the same release is waiting or downloading right now – even if the SFDL itself is a different file. This applies to auto-load as well (can be turned off: **Settings → Downloads → Same SFDL again**). |
 | was downloaded before | A download with the same name is marked as finished in the history. Default: download anyway, but with a note. |
 | is too large | The file is larger than **Settings → Security → Largest SFDL** (default 4 MB). |
 
@@ -271,9 +271,11 @@ At the top, the statistics for the chosen period:
 Below that the list with **search** (name, uploader, category) and the filters **Status** (All, Done, Errors, Canceled) and **Period**. “Load more” at the bottom loads older entries.
 With sorting turned on, every finished download has the category list for [re-sorting](#re-sorting).
 
-A click on an entry opens the details with speedreport and log. Failed downloads have **Try again** and **Remove** there.
+A click on an entry opens the details with speedreport and log. Failed downloads have **Try again** and **Remove** there. If the checksum still does not match after all retries, there is also **Sort in anyway**: the downloaded files are extracted and sorted in without a new check, and the log notes it.
 
 ![Failed download](../bilder/en/failed.png)
+
+![Checksum mismatch with “Sort in anyway”](../bilder/en/failed-checksum.png)
 
 What the error messages mean and what you can do is in the [questions and answers](faq.md#error-messages).
 
@@ -286,7 +288,8 @@ After every finished download, SFDockL creates a short report with size, downloa
 ![Speedreport in the details](../bilder/en/speedreport.png)
 
 - **Copy** puts the text on the clipboard, **Download** saves it as a file.
-- In the history, the speedreport can also be downloaded right from the entry.
+- In the history, the speedreport is also right on the entry: copy it with one click or download it.
+- The default template is BBCode in SFDockL style (colours, sections “Release” and “Download”). Your own template replaces it.
 - If you want, it is placed as `speedreport.txt` in the folder of the download.
 - Server and credentials are never in it.
 

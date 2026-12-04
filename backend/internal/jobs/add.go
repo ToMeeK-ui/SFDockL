@@ -83,6 +83,12 @@ func (m *Manager) Add(ctx context.Context, filename string, data []byte, source 
 	if name == "" {
 		name = "Download"
 	}
+	// Gleicher Release noch offen: dieselbe SFDL mit anderen Bytes (z. B. neu verschlüsselt oder nochmal geholt).
+	if s.Downloads.DuplicateSFDL != "allow" {
+		if old, err := m.st.FindOpenByName(ctx, name); err == nil {
+			return &AddResult{Job: old}, ErrDuplicate
+		}
+	}
 	res := &AddResult{}
 	if s.Downloads.AlreadyLoaded != "allow" {
 		if old, err := m.st.FindDoneByName(ctx, name); err == nil {

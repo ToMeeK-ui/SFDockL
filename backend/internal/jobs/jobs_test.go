@@ -272,7 +272,7 @@ func TestFullFlow(t *testing.T) {
 	if l := e.logs(j.ID); !strings.Contains(l, "Speedreport: ") {
 		t.Fatalf("Speedreport fehlt im Log:\n%s", l)
 	}
-	if rep := e.m.Speedreport(j); !strings.Contains(rep, "[b]"+relName+"[/b]") || !strings.Contains(rep, "Verbindungen") {
+	if rep := e.m.Speedreport(j); !strings.Contains(rep, "[color=#22D3C0]"+relName+"[/color]") || !strings.Contains(rep, "Verbindungen") {
 		t.Fatalf("Speedreport:\n%s", rep)
 	}
 
@@ -284,6 +284,19 @@ func TestFullFlow(t *testing.T) {
 	res2, err := e.m.Add(context.Background(), "test2.sfdl", e.sfdlFor("falsch", "/pub/"+relName+"/"), "watch")
 	if err != nil || res2.Warning == "" {
 		t.Fatalf("Warnung erwartet: %v %q", err, res2.Warning)
+	}
+	// Derselbe Release mit anderen Bytes, während der Job noch offen ist (Auto-Load holt ihn zweimal): abgelehnt.
+	again := append(e.sfdlFor("falsch", "/pub/"+relName+"/"), "\n\n"...)
+	if r, err := e.m.Add(context.Background(), "test3.sfdl", again, "watch"); !errors.Is(err, ErrDuplicate) || r == nil || r.Job.ID != res2.Job.ID {
+		t.Fatalf("offenes Duplikat: %v", err)
+	}
+	// Ist der offene Job abgebrochen, geht ein neuer Versuch wieder.
+	if err := e.m.Cancel(context.Background(), res2.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	e.waitFor(res2.Job.ID, store.StatusCanceled, 10*time.Second)
+	if _, err := e.m.Add(context.Background(), "test3.sfdl", again, "watch"); err != nil {
+		t.Fatalf("nach Abbruch: %v", err)
 	}
 	// Ohne passendes Passwort: abgelehnt.
 	if _, err := e.m.Add(context.Background(), "x.sfdl", e.sfdlFor("unbekannt", "/x/"), "upload"); !errors.Is(err, ErrNoPassword) {

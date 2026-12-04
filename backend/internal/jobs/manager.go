@@ -511,6 +511,25 @@ func (m *Manager) Resume(ctx context.Context, id int64) error {
 	return err
 }
 
+// Accept macht nach einem Prüfsummenfehler ohne neue Prüfung weiter: entpacken, aufräumen,
+// einsortieren. Die geladenen Dateien liegen noch im Arbeitsordner.
+func (m *Manager) Accept(ctx context.Context, id int64) error {
+	err := m.update(ctx, id, func(j *store.Job) error {
+		if (j.Status != store.StatusFailed && j.Status != store.StatusWaiting) || j.ErrorKind != string(KindVerify) || j.Step != StepVerify {
+			return ErrState
+		}
+		j.Attempts, j.AutoRetries, j.Finished = 0, 0, time.Time{}
+		j.Step = StepExtract
+		j.Status, j.NextTry, j.Error, j.ErrorKind, j.ErrorRef = store.StatusQueued, time.Time{}, "", "", nil
+		return nil
+	})
+	if err == nil {
+		m.note(id, "warn", i18n.R("jl.verify_accepted"))
+		m.poke()
+	}
+	return err
+}
+
 // Cancel bricht einen Job ab.
 func (m *Manager) Cancel(ctx context.Context, id int64) error {
 	if m.cancelRunning(id, errCancel, false) {

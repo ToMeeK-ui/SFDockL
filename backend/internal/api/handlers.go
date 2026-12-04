@@ -568,6 +568,8 @@ func (s *Server) jobAction(w http.ResponseWriter, r *http.Request) {
 		err = s.m.Resume(ctx, id)
 	case "cancel":
 		err = s.m.Cancel(ctx, id)
+	case "accept":
+		err = s.m.Accept(ctx, id)
 	default:
 		fail(w, http.StatusNotFound, "unknown_action")
 		return

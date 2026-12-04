@@ -3,7 +3,7 @@
 
 import {
   html, th, str, icon, $, $$, mount, bytes, speed, duration, dateTime, time, hhmm, isZero,
-  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu,
+  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu, copyText,
 } from "./lib.js";
 import { SECTIONS, MASK, NAV } from "./schema.js";
 import { markdown } from "./md.js";
@@ -1045,6 +1045,7 @@ async function fillSheet(id) {
   mount(s.el, html`
     <div class="toolbar"><span class="c">${chip(j)}</span><div class="grow"></div>
       ${j.status === "review" ? html`<button class="primary" data-act="sort">${icon("folder")} ${t("job.sort")}</button>` : ""}
+      ${j.error_kind === "verify" && j.step === "verify" && (j.status === "failed" || j.status === "waiting") ? html`<button class="primary" data-act="accept" title="${t("sheet.accept_hint")}">${icon("folder")} ${t("sheet.accept")}</button>` : ""}
       ${done && j.status !== "done" ? html`<button data-act="retry">${icon("retry")} ${t("sheet.retry")}</button>` : ""}
       ${done && !j.moving ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
       <button class="icon" data-act="close" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x")}</button></div>
@@ -1102,8 +1103,9 @@ async function fillSheet(id) {
     if (act === "close") return closeSheet();
     if (act === "sr-copy") {
       const ta = $("#sr", s.el);
-      try { await navigator.clipboard.writeText(ta.value); } catch { ta.select(); document.execCommand?.("copy"); }
-      return toast(t("sheet.sr_copied"));
+      if (await copyText(ta.value)) return toast(t("sheet.sr_copied"));
+      ta.select();
+      return toast(t("sheet.sr_copy_failed"), "warn");
     }
     try {
       if (act === "sort") {
@@ -1123,6 +1125,7 @@ async function fillSheet(id) {
         // Die Verlaufszeile zieht über das Job-Ereignis nach; route() würde die Details schließen.
         return fillSheet(id);
       }
+      if (act === "accept") { await api("POST", `/jobs/${id}/accept`); toast(t("sheet.accepted")); closeSheet(); hist.cache = null; route(); }
       if (act === "retry") { await api("POST", `/jobs/${id}/retry`); toast(t("sheet.retried")); closeSheet(); hist.cache = null; route(); }
       if (act === "delete") {
         const r = await ask({ title: t("sheet.delete_q"), text: j.name, ok: t("common.remove"), danger: true, check: j.status !== "done" ? t("sheet.delete_files") : "" });
@@ -1233,6 +1236,7 @@ async function viewHistory(main) {
     if (e.target.closest("a")) return; // Speedreport-Download, nicht die Details öffnen
     const row = e.target.closest(".row[data-id]");
     if (!row || e.target.closest("select")) return;
+    if (e.target.closest("button[data-act=sr-copy]")) return copyReport(+row.dataset.id).catch(fail);
     const kb = e.target.closest("button[data-act=kind]");
     if (kb) return toggleKind(+row.dataset.id, kb.dataset.kind).catch(fail);
     openSheet(+row.dataset.id);
@@ -1290,8 +1294,18 @@ function histRow(j) {
       <div class="tags">${flags(j)}${catChip(j)}${sceneChip(j)}</div>
       <div class="sub">${dateTime(j.finished)} · ${bytes(j.bytes_total)}${j.active_secs ? ` · ${duration(j.active_secs)}` : ""}${avgSpeed(j) ? ` · ${t("sheet.avg", { speed: speed(avgSpeed(j)) })}` : ""}${j.uploader ? ` · ${j.uploader}` : ""}${j.category && !sortOn() ? ` · ${j.category}` : ""}${j.status !== "done" && j.error ? ` · ${jobError(j)}` : ""}</div>
       ${moving(j) ? html`<div class="bar mv"><i data-p="${mvPercent(j)}"></i></div><div class="job-meta">${mvMeta(j)}</div>` : ""}</div>
+    ${j.status === "done" ? html`<button type="button" class="icon" data-act="sr-copy" title="${t("hist.sr_copy")}" aria-label="${t("hist.sr_copy")}">${icon("copy")}</button>` : ""}
     ${j.status === "done" ? html`<a class="btn icon" href="/api/v1/jobs/${j.id}/speedreport?download=1" download title="${t("hist.sr_download")}" aria-label="${t("hist.sr_download")}">${icon("download")}</a>` : ""}
   </div>`;
+}
+
+// copyReport kopiert den Speedreport eines Eintrags mit einem Klick. Geht das nicht (alter Browser
+// ohne HTTPS), öffnen die Details, dort steht er zum Markieren.
+async function copyReport(id) {
+  const r = await api("GET", `/jobs/${id}/speedreport`);
+  if (await copyText(r.text)) return toast(t("sheet.sr_copied"));
+  toast(t("hist.sr_copy_failed"), "warn");
+  openSheet(id);
 }
 
 // histRowUpdate erneuert eine sichtbare Verlaufszeile (Neu einsortieren läuft oder ist fertig).
