@@ -274,7 +274,7 @@ func TestFullFlow(t *testing.T) {
 		t.Fatalf("Speedreport fehlt im Log:\n%s", l)
 	}
 	if rep := e.m.Speedreport(j); !strings.Contains(rep, "[color=#FFB547]"+relName+"[/color]") || !strings.Contains(rep, "[b]Verb.:[/b] ") ||
-		strings.Count(rep, speedreport.LogoURL) != 1 {
+		strings.Count(rep, speedreport.Logo) != 1 {
 		t.Fatalf("Speedreport:\n%s", rep)
 	}
 

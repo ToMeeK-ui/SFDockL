@@ -289,7 +289,7 @@ After every finished download, SFDockL creates a short report with size, downloa
 
 - **Copy** puts the text on the clipboard, **Download** saves it as a file.
 - In the history, the speedreport is also right on the entry: copy it with one click or download it.
-- The default template is compact BBCode in SFDockL style: release name, divider, one line each for release, download and connection, thanks and logo. Your own template replaces it.
+- The default template is compact BBCode in SFDockL style: release name, divider, one line each for release, download and connection, thanks and the SFDockL name. Your own template replaces it.
 - If you want, it is placed as `speedreport.txt` in the folder of the download.
 - Server and credentials are never in it.
 
@@ -338,7 +338,7 @@ Several values in one line: `{{…}}` is a part that is dropped when its placeho
 
 Without an uploader this becomes “📦 Files: 4 • Size: 189 MB”.
 
-Every speedreport ends with the small SFDockL logo linking to the repo, also with your own template. In the format “Plain text” it says “SFDockL” there.
+Every speedreport ends with the small **SFDockL** name in the logo colours, linking to the repo, also with your own template.
 Sizes follow **Settings → Appearance → Sizes** (MB or MiB).
 
 ## Creating SFDL files

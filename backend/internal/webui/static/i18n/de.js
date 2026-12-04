@@ -489,7 +489,7 @@ export default {
   "s.speedreport.comment": "Kommentar",
   "s.speedreport.comment.help": "Platzhalter {comment}, z. B. Hinweise zur Qualität",
   "s.speedreport.template": "Eigene Vorlage",
-  "s.speedreport.template.help": "Leer = Standard (grau). Platzhalter: {name} {uploader} {files} {size} {loaded} {time} {total_time} (Gesamtzeit mit Prüfen und Entpacken) {speed} {speed_mbit} {connections} {user} {connection} {comment} {thanks} {date} {version} {filelist} (Dateiliste, je Zeile eine Datei). Zeilen, deren Platzhalter alle leer sind, fallen weg. {{…}} ist ein Teil einer Zeile, der wegfällt, wenn seine Platzhalter leer sind; {•} ist ein Trenner, der nur zwischen vorhandenen Teilen steht. Unten steht immer das SFDockL-Logo mit Link.",
+  "s.speedreport.template.help": "Leer = Standard (grau). Platzhalter: {name} {uploader} {files} {size} {loaded} {time} {total_time} (Gesamtzeit mit Prüfen und Entpacken) {speed} {speed_mbit} {connections} {user} {connection} {comment} {thanks} {date} {version} {filelist} (Dateiliste, je Zeile eine Datei). Zeilen, deren Platzhalter alle leer sind, fallen weg. {{…}} ist ein Teil einer Zeile, der wegfällt, wenn seine Platzhalter leer sind; {•} ist ein Trenner, der nur zwischen vorhandenen Teilen steht. Unten steht immer der Schriftzug SFDockL mit Link zum Repo.",
 
   "s.general": "Darstellung",
   "s.general.text": "Aussehen und Sprache der Oberfläche.",
@@ -730,7 +730,7 @@ export default {
   "val.duplicate": "kommt doppelt vor",
   "val.no_dotdot": "„..“ ist nicht erlaubt",
   "val.regex": "ungültiger Ausdruck in Zeile {line}",
-  "sr.template": "[b][color=#FFB547]{name}[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n📦 {{[b]Uploader:[/b] [i]{uploader}[/i]}}{•}{{[b]Dateien:[/b] {files}}}{•}{{[b]Größe:[/b] {size}}}\n⚡ {{[b]Tempo:[/b] [color=#FFB547][b]{speed}[/b][/color] ({speed_mbit})}}{•}{{[b]Zeit:[/b] {time}}}{•}{{[b]Verb.:[/b] {connections}}}\n🌐 {{[b]Leitung:[/b] {connection}}}{•}{{[b]Von:[/b] {user}}}\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n{comment}\n[i]{thanks}[/i]\n\n[url=https://github.com/ToMeeK-ui/SFDockL][img]https://raw.githubusercontent.com/ToMeeK-ui/SFDockL/master/docs/bilder/forum/sfdockl-logo-mini.png[/img][/url] [size=1]{version} · {date}[/size]",
+  "sr.template": "[b][color=#FFB547]{name}[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n📦 {{[b]Uploader:[/b] [i]{uploader}[/i]}}{•}{{[b]Dateien:[/b] {files}}}{•}{{[b]Größe:[/b] {size}}}\n⚡ {{[b]Tempo:[/b] [color=#FFB547][b]{speed}[/b][/color] ({speed_mbit})}}{•}{{[b]Zeit:[/b] {time}}}{•}{{[b]Verb.:[/b] {connections}}}\n🌐 {{[b]Leitung:[/b] {connection}}}{•}{{[b]Von:[/b] {user}}}\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n{comment}\n[i]{thanks}[/i]\n[size=1][url=https://github.com/ToMeeK-ui/SFDockL][b][color=#E8EEF6]SF[/color][color=#22D3C0]Dock[/color][color=#FFB547]L[/color][/b][/url] {version} · {date}[/size]",
   "sr.thanks": "Vielen Dank an {uploader} fürs Teilen!",
   "sr.uploader": "den Uploader",
   "jl.sr_nothing": "Speedreport: nichts geladen, alles war schon da",

@@ -18,8 +18,8 @@ func TestRender(t *testing.T) {
 	want := "[b][color=#FFB547]Film.2026[/color][/b]\n[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n" +
 		"📦 [b]Dateien:[/b] 12" + Sep + "[b]Größe:[/b] 4,2 GB\n" +
 		"⚡ [b]Tempo:[/b] [color=#FFB547][b]6,7 MB/s[/b][/color] (53,3 Mbit/s)" + Sep + "[b]Zeit:[/b] 10:00 min" + Sep + "[b]Verb.:[/b] 3\n" +
-		"[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n\n" +
-		"[url=https://github.com/ToMeeK-ui/SFDockL][img]https://raw.githubusercontent.com/ToMeeK-ui/SFDockL/master/docs/bilder/forum/sfdockl-logo-mini.png[/img][/url] [size=1]1.2 · 22.11.2026 18:05[/size]"
+		"[color=#22D3C0]━━━━━━━━━━━━━━━━━━━━━━[/color]\n" +
+		"[size=1]" + Logo + " 1.2 · 22.11.2026 18:05[/size]"
 	if got != want {
 		t.Errorf("Standardvorlage:\n%s\nerwartet:\n%s", got, want)
 	}
@@ -34,7 +34,7 @@ func TestRender(t *testing.T) {
 	if got := Render("{thanks}", Data{Uploader: "Max", Thanks: "Danke an {uploader}!"}); got != "Danke an Max!" {
 		t.Errorf("Dank = %q", got)
 	}
-	if got := Plain("[b]Film[/b] [size=1]klein[/size] [url=https://x]x[/url] [*]a [1] [url=https://y][img]https://y/l.png[/img][/url] 1.2"); got != "Film klein x a [1] SFDockL 1.2" {
+	if got := Plain("[b]Film[/b] [size=1]klein[/size] [url=https://x]x[/url] [*]a [1]"); got != "Film klein x a [1]" {
 		t.Errorf("Plain = %q", got)
 	}
 	if got := Render("A {unbekannt} {name}\n{comment}\nfest", Data{Name: "x"}); got != "A {unbekannt} x\nfest" {
@@ -48,7 +48,7 @@ func TestRenderEnglish(t *testing.T) {
 	got := Render("", d)
 	for _, want := range []string{"📦 [b]Files:[/b] 12" + Sep + "[b]Size:[/b] 4.2 GB",
 		"⚡ [b]Speed:[/b] [color=#FFB547][b]6.7 MB/s[/b][/color] (53.3 Mbit/s)" + Sep + "[b]Time:[/b] 10:00 min" + Sep + "[b]Conn.:[/b] 3",
-		"[i]Many thanks to the uploader for sharing![/i]", "[/url] [size=1]1.2 · 11/22/2026 6:05 PM[/size]"} {
+		"[i]Many thanks to the uploader for sharing![/i]", "[size=1]" + Logo + " 1.2 · 11/22/2026 6:05 PM[/size]"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("fehlt %q in\n%s", want, got)
 		}
@@ -110,18 +110,18 @@ func TestFileListAndBinary(t *testing.T) {
 
 // Das Logo mit Link steht unter jedem Bericht, genau einmal.
 func TestWithLogo(t *testing.T) {
-	if got := WithLogo("Eigene Vorlage\n"); got != "Eigene Vorlage\n\n"+Logo {
+	if got := WithLogo("Eigene Vorlage\n"); got != "Eigene Vorlage\n\n[size=1]"+Logo+"[/size]" {
 		t.Errorf("eigene Vorlage = %q", got)
 	}
 	for _, l := range []string{i18n.DE, i18n.EN} {
 		if !strings.Contains(DefaultTemplate(l), Logo) {
 			t.Errorf("Standardvorlage %s ohne Logo", l)
 		}
-		if got := WithLogo(Render("", Data{Lang: l, Name: "x"})); strings.Count(got, LogoURL) != 1 {
+		if got := WithLogo(Render("", Data{Lang: l, Name: "x"})); strings.Count(got, Logo) != 1 {
 			t.Errorf("Logo %s doppelt oder fehlt:\n%s", l, got)
 		}
 	}
-	if got := Plain(WithLogo("A")); got != "A\n\nSFDockL" {
+	if got := Plain(WithLogo("A")); got != "A\n\nSFDockL" { // Schriftzug ohne Tags
 		t.Errorf("Plain = %q", got)
 	}
 }

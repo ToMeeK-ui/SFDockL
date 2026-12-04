@@ -113,18 +113,16 @@ var timeFormat = map[string]string{i18n.DE: "15:04", i18n.EN: "3:04 PM"}
 
 var rePlace = regexp.MustCompile(`\{([a-z_]+)\}`)
 
-// LogoURL ist das kleine SFDockL-Logo, Logo das Logo mit Link zum Repo. Es steht unter jedem Speedreport.
-const (
-	LogoURL = "https://raw.githubusercontent.com/ToMeeK-ui/SFDockL/master/docs/bilder/forum/sfdockl-logo-mini.png"
-	Logo    = "[url=https://github.com/ToMeeK-ui/SFDockL][img]" + LogoURL + "[/img][/url]"
-)
+// Logo ist der Schriftzug „SFDockL“ in den Logofarben (SF weiß, Dock türkis, L orange) mit Link zum Repo. Text statt Bild,
+// damit er auf jedem Bildschirm scharf ist. Er steht unter jedem Speedreport.
+const Logo = "[url=https://github.com/ToMeeK-ui/SFDockL][b][color=#E8EEF6]SF[/color][color=#22D3C0]Dock[/color][color=#FFB547]L[/color][/b][/url]"
 
-// WithLogo hängt das Logo mit Link unten an, wenn der Bericht es noch nicht enthält (eigene Vorlagen).
+// WithLogo hängt den Schriftzug mit Link klein unten an, wenn der Bericht ihn noch nicht enthält (eigene Vorlagen).
 func WithLogo(report string) string {
-	if strings.Contains(report, LogoURL) {
+	if strings.Contains(report, Logo) {
 		return report
 	}
-	return strings.TrimRight(report, "\n") + "\n\n" + Logo
+	return strings.TrimRight(report, "\n") + "\n\n[size=1]" + Logo + "[/size]"
 }
 
 // Sep ist der Trenner, für den {•} in der Vorlage steht.
@@ -235,14 +233,11 @@ var keys = map[string]struct{}{
 	"filelist": {},
 }
 
-var (
-	reTag = regexp.MustCompile(`\[/?[a-zA-Z*]+(=[^\]]*)?\]`)
-	reImg = regexp.MustCompile(`(?i)\[img\][^\[]*\[/img\]`)
-)
+var reTag = regexp.MustCompile(`\[/?[a-zA-Z*]+(=[^\]]*)?\]`)
 
-// Plain entfernt die BBCode-Tags (für das Format „Reiner Text“). Ein Bild (das Logo) wird zu „SFDockL“.
+// Plain entfernt die BBCode-Tags (für das Format „Reiner Text“).
 func Plain(s string) string {
-	return reTag.ReplaceAllString(reImg.ReplaceAllString(s, "SFDockL"), "")
+	return reTag.ReplaceAllString(s, "")
 }
 
 // num: Zahl mit einer Nachkommastelle und dem Dezimalzeichen der Sprache.
