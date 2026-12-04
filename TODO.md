@@ -19,6 +19,15 @@ Manche Uploader laden nur die entpackte MKV hoch. Ziel: daraus wieder die Origin
 - **Später:** Samples aus SRS nachbauen.
 - Hinweis: Wer RARs nur behalten will, hat das schon (Kategorie „nicht entpacken“); Kodi spielt RARs per Add-on ab, Plex nicht.
 
+## Abspielen in SFDockL (Sample und RAR, Idee, Plan vorher abstimmen)
+
+Wie Kodis RAR-Add-on, aber im Browser: Video ansehen, ohne zu entpacken.
+
+- **Stufe 1 – Sample ansehen:** Knopf „Sample ansehen“ im Detailfenster mit Player (`<video>`, Auslieferung mit Range/Springen). Das Sample (eigene MKV in `Sample/`, nicht in den RARs) als erste Datei laden, damit man die Qualität schon während des Downloads prüfen kann. Achtung: „Samples löschen“ beim Aufräumen.
+- **Stufe 2 – Film aus den RARs:** bei unkomprimierten RARs (`-m0`) die MKV ohne Entpacken ausliefern; Offsets je RAR-Teil aus den Headern (prüfen, ob `rardecode` Springen kann, sonst selbst – gleiche Grundlage wie ReScene). Auch während des Downloads ab den fertigen Teilen und bei Kategorien „nicht entpacken“.
+- **Ton per ffmpeg (Entscheidung ToMeeK 04.12.2026):** Browser spielen AC3/DTS/E-AC3 nicht. Bild unverändert durchreichen, nur den Ton live nach AAC umwandeln (z. B. fragmentiertes MP4) – wenig CPU, Image ~80 MB größer. ffmpeg-Lizenz (LGPL/GPL je nach Build) in `THIRD_PARTY.md`.
+- **Grenzen im Browser:** MKV mit H.264 in Chrome/Edge meist ok, x265/HEVC nur mit Hardware-Unterstützung, Firefox spielt MKV nicht (mit dem MP4-Umbau per ffmpeg ginge es).
+
 ## Oberfläche (aus der Design- und Technikprüfung von 0.1.16)
 
 ### Als Nächstes (Plan je Punkt vorher abstimmen)
