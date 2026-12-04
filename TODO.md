@@ -8,10 +8,6 @@ Nur offene Punkte. Erledigte Punkte werden gelöscht.
 - **Screenshots** nur auf Englisch, per `py -3 tools/demo/record.py` nach `docs/bilder/en/`.
 - **Nur eigener Code.** Fremder Code nur mit passender Lizenz und Hinweis (Kopf-Kommentar + `THIRD_PARTY.md`), bisher nur Teile aus SFDL.NET (MIT).
 
-## Speedreport (Wunsch ToMeeK, 04.12.2026)
-
-- **Überschrift der Standardvorlage** (Release-Name): nicht mehr zentriert und Größe `[size=3]` statt `[size=5]` (DE + EN in `i18n/*.js` `sr.template`, Tests in `speedreport_test.go` anpassen). Klären: Trennlinie darunter auch linksbündig?
-
 ## Scene-Original wiederherstellen (ReScene, Idee aus dem Forum, Plan vorher abstimmen)
 
 Manche Uploader laden nur die entpackte MKV hoch. Ziel: daraus wieder die Original-RARs bauen, wie ein ReScene mit der SRR von srrDB.

@@ -114,10 +114,10 @@ func (m *Manager) writeSFDLCopy(j *store.Job, s config.Settings) {
 	m.note(j.ID, "info", i18n.R("jl.sfdl_copied", "file", filepath.Base(p)))
 }
 
-// Speedreport ist der fertige Bericht nach Vorlage und Format aus den Einstellungen.
+// Speedreport ist der fertige Bericht nach Vorlage und Format aus den Einstellungen, unten immer mit dem SFDockL-Logo.
 func (m *Manager) Speedreport(j *store.Job) string {
 	sr := m.Settings().Speedreport
-	out := speedreport.Render(sr.Template, m.ReportData(j))
+	out := speedreport.WithLogo(speedreport.Render(sr.Template, m.ReportData(j)))
 	if sr.Format == "text" {
 		out = speedreport.Plain(out)
 	}

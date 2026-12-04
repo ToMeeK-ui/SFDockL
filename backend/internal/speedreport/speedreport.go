@@ -113,17 +113,38 @@ var timeFormat = map[string]string{i18n.DE: "15:04", i18n.EN: "3:04 PM"}
 
 var rePlace = regexp.MustCompile(`\{([a-z_]+)\}`)
 
+// LogoURL ist das kleine SFDockL-Logo, Logo das Logo mit Link zum Repo. Es steht unter jedem Speedreport.
+const (
+	LogoURL = "https://raw.githubusercontent.com/ToMeeK-ui/SFDockL/master/docs/bilder/forum/sfdockl-logo-mini.png"
+	Logo    = "[url=https://github.com/ToMeeK-ui/SFDockL][img]" + LogoURL + "[/img][/url]"
+)
+
+// WithLogo hängt das Logo mit Link unten an, wenn der Bericht es noch nicht enthält (eigene Vorlagen).
+func WithLogo(report string) string {
+	if strings.Contains(report, LogoURL) {
+		return report
+	}
+	return strings.TrimRight(report, "\n") + "\n\n" + Logo
+}
+
+// Sep ist der Trenner, für den {•} in der Vorlage steht.
+const Sep = "  [color=#22D3C0]•[/color]  "
+
+// rePart findet Teile {{…}} und Trenner {•} in einer Zeile.
+var rePart = regexp.MustCompile(`\{\{((?:[^{}]|\{[a-z_]+\})*)\}\}|\{•\}`)
+
 // Render füllt die Vorlage (leer = Standardvorlage der Berichtssprache). Unbekannte Platzhalter bleiben stehen. Eine Zeile, deren
-// Platzhalter alle leer sind, fällt weg (z. B. „Uploader:“ ohne Uploader).
+// Platzhalter alle leer sind, fällt weg (z. B. „Uploader:“ ohne Uploader). Innerhalb einer Zeile fällt ein Teil {{…}} weg, dessen
+// Platzhalter alle leer sind; {•} wird zum Trenner und steht nur zwischen zwei vorhandenen Teilen. Text vor dem ersten Teil
+// (z. B. ein Symbol) bleibt immer stehen.
 func Render(tpl string, d Data) string {
 	if strings.TrimSpace(tpl) == "" {
 		tpl = DefaultTemplate(d.lang())
 	}
 	v := d.values()
-	var out []string
-	for _, line := range strings.Split(strings.ReplaceAll(tpl, "\r\n", "\n"), "\n") {
+	fill := func(s string) (string, int, int) {
 		known, filled := 0, 0
-		line = rePlace.ReplaceAllStringFunc(line, func(m string) string {
+		s = rePlace.ReplaceAllStringFunc(s, func(m string) string {
 			k := m[1 : len(m)-1]
 			val, ok := v[k]
 			if !ok {
@@ -137,12 +158,60 @@ func Render(tpl string, d Data) string {
 			}
 			return val
 		})
+		return s, known, filled
+	}
+	var out []string
+	for _, line := range strings.Split(strings.ReplaceAll(tpl, "\r\n", "\n"), "\n") {
+		if rePart.MatchString(line) {
+			if l, ok := renderParts(line, fill); ok {
+				out = append(out, l)
+			}
+			continue
+		}
+		l, known, filled := fill(line)
 		if known > 0 && filled == 0 {
 			continue
 		}
-		out = append(out, line)
+		out = append(out, l)
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// renderParts setzt eine Zeile mit {{…}} und {•} zusammen: leere Teile fallen weg, Trenner nur zwischen vorhandenen Teilen.
+// Text vor dem ersten und nach dem letzten Teil bleibt. ok = false, wenn kein Teil übrig ist und auch der Text davor und
+// danach keinen gefüllten Platzhalter hat (die Zeile fällt dann weg).
+func renderParts(line string, fill func(string) (string, int, int)) (string, bool) {
+	var parts []string
+	cur, curKept := "", false // aktueller Abschnitt zwischen zwei Trennern
+	flush := func() {
+		if t := strings.TrimSpace(cur); curKept && t != "" {
+			parts = append(parts, t)
+		}
+		cur, curKept = "", false
+	}
+	idx := rePart.FindAllStringSubmatchIndex(line, -1)
+	last := idx[len(idx)-1]
+	prefix, pk, pf := fill(line[:idx[0][0]])
+	suffix, sk, sf := fill(line[last[1]:])
+	for n, m := range idx {
+		if m[2] < 0 { // {•}
+			flush()
+		} else if s, k, f := fill(line[m[2]:m[3]]); k == 0 || f > 0 {
+			cur, curKept = cur+s, true
+		}
+		if n+1 < len(idx) { // Text zwischen zwei Teilen gehört zum Abschnitt
+			s, _, _ := fill(line[m[1]:idx[n+1][0]])
+			cur += s
+		}
+	}
+	flush()
+	if len(parts) == 0 && (pk > 0 || sk > 0) && pf+sf == 0 {
+		return "", false
+	}
+	if len(parts) == 0 && pk+sk == 0 {
+		return "", false
+	}
+	return prefix + strings.Join(parts, Sep) + suffix, true
 }
 
 // Short ist die Kurzfassung fürs Job-Log, als Meldung zum Übersetzen.
@@ -166,11 +235,14 @@ var keys = map[string]struct{}{
 	"filelist": {},
 }
 
-var reTag = regexp.MustCompile(`\[/?[a-zA-Z*]+(=[^\]]*)?\]`)
+var (
+	reTag = regexp.MustCompile(`\[/?[a-zA-Z*]+(=[^\]]*)?\]`)
+	reImg = regexp.MustCompile(`(?i)\[img\][^\[]*\[/img\]`)
+)
 
-// Plain entfernt die BBCode-Tags (für das Format „Reiner Text“).
+// Plain entfernt die BBCode-Tags (für das Format „Reiner Text“). Ein Bild (das Logo) wird zu „SFDockL“.
 func Plain(s string) string {
-	return reTag.ReplaceAllString(s, "")
+	return reTag.ReplaceAllString(reImg.ReplaceAllString(s, "SFDockL"), "")
 }
 
 // num: Zahl mit einer Nachkommastelle und dem Dezimalzeichen der Sprache.
