@@ -291,7 +291,7 @@ Nach jedem fertigen Download erstellt SFDockL einen kurzen Bericht mit Größe, 
 
 - **Kopieren** legt den Text in die Zwischenablage, **Herunterladen** speichert ihn als Datei.
 - Im Verlauf gibt es den Speedreport auch direkt am Eintrag: mit einem Klick kopieren oder herunterladen.
-- Die Standardvorlage ist kompakter BBCode im SFDockL-Stil: Release-Name, Trennlinie, je eine Zeile für Release, Download und Leitung, Dank und Logo. Eine eigene Vorlage ersetzt sie.
+- Die Standardvorlage ist kompakter BBCode im SFDockL-Stil: Release-Name, Trennlinie, je eine Zeile für Release, Download und Leitung, Dank und Schriftzug SFDockL. Eine eigene Vorlage ersetzt sie.
 - Auf Wunsch liegt er als `speedreport.txt` im Ordner des Downloads.
 - Server und Zugangsdaten stehen nie darin.
 
@@ -340,7 +340,7 @@ Mehrere Angaben in einer Zeile: `{{…}}` ist ein Teil, der wegfällt, wenn sein
 
 Ohne Uploader wird daraus „📦 Dateien: 4 • Größe: 189 MB“.
 
-Unter jedem Speedreport steht das kleine SFDockL-Logo mit Link zum Repo, auch bei einer eigenen Vorlage. Im Format „Reiner Text“ steht dort „SFDockL“.
+Unter jedem Speedreport steht klein der Schriftzug **SFDockL** in den Logofarben mit Link zum Repo, auch bei einer eigenen Vorlage.
 Größen folgen **Einstellungen → Darstellung → Größen** (MB oder MiB).
 
 ## SFDL erstellen
