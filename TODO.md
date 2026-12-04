@@ -4,9 +4,20 @@ Nur offene Punkte. Erledigte Punkte werden gelöscht.
 
 ## Hinweise
 
-- **Versionsnummer**: SemVer in der Datei `VERSION`. Neue Version: `VERSION` hochzählen, committen, Tag `v<VERSION>` pushen. CI baut dann das Image (amd64 + arm64) nach `ghcr.io/<owner>/sfdockl` mit den Tags `<VERSION>` und `latest` und legt ein Release an. 1.0.0 zur Veröffentlichung.
+- **Versionsnummer**: SemVer in der Datei `VERSION`. Neue Version: `VERSION` hochzählen, committen, Tag `v<VERSION>` pushen. CI baut dann das Image (amd64 + arm64) nach `ghcr.io/<owner>/sfdockl` mit den Tags `<VERSION>` und `latest` und legt ein Release an. 1.0.0 zur Veröffentlichung. Die letzte Stelle geht nur bis 20, danach die mittlere hochzählen (0.1.20 → 0.2.0).
 - **Screenshots** nur auf Englisch, per `py -3 tools/demo/record.py` nach `docs/bilder/en/`.
 - **Nur eigener Code.** Fremder Code nur mit passender Lizenz und Hinweis (Kopf-Kommentar + `THIRD_PARTY.md`), bisher nur Teile aus SFDL.NET (MIT).
+
+## Scene-Original wiederherstellen (ReScene, Idee aus dem Forum, Plan vorher abstimmen)
+
+Manche Uploader laden nur die entpackte MKV hoch. Ziel: daraus wieder die Original-RARs bauen, wie ein ReScene mit der SRR von srrDB.
+
+- **Ablauf:** Download ohne RARs, aber mit großer Videodatei → srrDB erst per Release-Name, sonst per CRC32 der enthaltenen Datei (`archive-crc`) suchen → SRR laden → RAR-Teile, SFV und NFO nachbauen → gegen die SFV aus der SRR prüfen → „Scene ✓“.
+- **Nur unkomprimierte RARs** (`-m0`, bei Scene-Video üblich): Die SRR enthält alle RAR-Header, die Daten sind die MKV in Stücken. Komprimierte Archive bräuchten die genaue RAR-Version → nicht unterstützen, sauber melden.
+- **Eigenes Paket** `internal/rescene`, selbst geschrieben nach dem dokumentierten SRR-Format. pyReScene nur als Formatvorlage, vor jeder Übernahme Lizenz prüfen. Erst RAR4, RAR5 (andere Header) danach.
+- **Einstellung je Kategorie:** „Scene-Original wiederherstellen“ mit Wahl MKV behalten / löschen. Braucht kurz doppelten Platz (Platzprüfung nutzen).
+- **Später:** Samples aus SRS nachbauen.
+- Hinweis: Wer RARs nur behalten will, hat das schon (Kategorie „nicht entpacken“); Kodi spielt RARs per Add-on ab, Plex nicht.
 
 ## Oberfläche (aus der Design- und Technikprüfung von 0.1.16)
 
