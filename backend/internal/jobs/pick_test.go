@@ -67,6 +67,46 @@ func TestDateienWaehlen(t *testing.T) {
 	}
 }
 
+// Die Dateiliste kommt immer von selbst: auch ohne freien Platz, mit „angehalten anlegen“ und
+// bei angehaltener Warteschlange. Geladen wird danach erst, wenn ein Platz frei ist.
+func TestDateilisteKommtImmer(t *testing.T) {
+	e := setup(t, func(s *config.Settings) {
+		s.Downloads.PickFiles = true
+		s.Downloads.MaxJobs = 0 // kein Platz für Downloads
+		s.Downloads.StartPaused = true
+		s.Downloads.DuplicateSFDL = "allow"
+	})
+	e.addPw("richtig")
+	e.release(noise(50_000))
+	ctx := context.Background()
+	data := e.sfdlFor("richtig", "/pub/"+relName+"/")
+	res, err := e.m.Add(ctx, "a.sfdl", data, "upload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := e.waitFor(res.Job.ID, store.StatusPaused, 30*time.Second); !metaOf(j).Pick || j.FilesTotal != 3 {
+		t.Fatalf("ohne Platz: pick %v, %d Dateien\nLog:\n%s", metaOf(j).Pick, j.FilesTotal, e.logs(j.ID))
+	}
+	if err := e.m.PauseAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	res2, err := e.m.Add(ctx, "b.sfdl", append(data, "\n\n"...), "upload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := e.waitFor(res2.Job.ID, store.StatusPaused, 30*time.Second); !metaOf(j).Pick || j.FilesTotal != 3 {
+		t.Fatalf("Warteschlange angehalten: pick %v, %d Dateien\nLog:\n%s", metaOf(j).Pick, j.FilesTotal, e.logs(j.ID))
+	}
+	// Fortsetzen: ohne freien Platz bleibt der Job in der Schlange, die Liste wird nicht neu geholt.
+	if err := e.m.Resume(ctx, res.Job.ID); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if j, _ := e.st.Job(ctx, res.Job.ID); j.Status != store.StatusQueued {
+		t.Fatalf("nach Fortsetzen %q statt queued", j.Status)
+	}
+}
+
 // Ohne den Schalter läuft alles wie bisher durch.
 func TestDateienWaehlenAus(t *testing.T) {
 	e := setup(t, nil)

@@ -317,6 +317,9 @@ button.job-name:hover, .row button.title:hover { border-color: transparent; }
   background: color-mix(in srgb, var(--bg) 82%, transparent);
 }
 .sheet h2 { margin: 0; font-size: 19px; word-break: break-word; flex: 1; }
+/* Das Kreuz bleibt oben rechts, auch wenn die Knöpfe umbrechen (deutsche Texte sind länger). */
+.sheet > .toolbar { position: relative; padding-right: 44px; }
+.sheet > .toolbar > [data-act="close"] { position: absolute; top: 0; right: 0; }
 .sheet section { margin-top: 18px; }
 .sheet section > h4 { margin: 0 0 8px; color: var(--text-muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
 .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 14px; }
