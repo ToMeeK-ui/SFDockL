@@ -55,6 +55,7 @@ const FORM = [
       { key: "duplicate_sfdl", type: "select", options: ["skip", "allow"], adv: true },
       { key: "already_loaded", type: "select", options: ["warn", "skip", "allow"], adv: true },
       { key: "start_paused", type: "bool" },
+      { key: "pick_files", type: "bool" },
       { key: "delete_on_cancel", type: "bool", adv: true },
       { key: "space_check", type: "bool", adv: true },
       { key: "min_free_mb", type: "number", min: 0, max: 1048576, unit: "MB", adv: true, when: "space_check" },

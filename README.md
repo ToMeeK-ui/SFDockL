@@ -23,6 +23,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 - Several connections per download, a **limit per server** across all downloads and a **speed limit**
 - **Resumable** after an interruption or restart, retries depending on the type of error, detection of stalled connections
 - Optional **SOCKS5 proxy** for FTP (and, if you like, for MQTT and Telegram)
+- **Choose files**: fetch the file list first if you like, untick what you do not need, then start
 - **“Don't load” patterns** and a blocklist for files nobody needs (e.g. `img001.exe`, `info.zip`)
 - Network errors in plain words instead of error codes
 

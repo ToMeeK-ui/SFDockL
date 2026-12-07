@@ -99,6 +99,7 @@ Every entry shows status, name, progress bar and below it the amount downloaded,
 | Moving | putting the result into the target |
 | To review | finished, but waits for you to pick a category, see [To review](#to-review) |
 | Paused | paused by you |
+| Choose files | the file list is fetched, the download waits for your choice, see [Choosing files](#choosing-files) |
 | Retry at HH:MM | an error that can go away on its own (server full, connection lost, not enough space). SFDockL tries again at the given time. |
 
 The buttons on the right of every entry:
@@ -135,7 +136,7 @@ A click on the name opens the details.
 | Priority | Very high to Very low. Higher priority starts first, with equal priority the order of the list counts. |
 | Own target | a different target folder just for this download, e.g. `/movies`. Empty = default target or the category's target. The folder must be mounted into the container. |
 
-**Files**: untick files to skip them (e.g. a sample or a second audio track).
+**Files**: untick files to skip them (e.g. a sample or a second audio track). This works while the download is not running, see [Choosing files](#choosing-files).
 
 **Log**: everything that happened to this download.
 
@@ -143,9 +144,26 @@ A click on the name opens the details.
 
 Close the details with `Esc` or the cross at the top right.
 
+## Choosing files
+
+An SFDL with several movies or many episodes often has more than you want. Most SFDL files only name the folder, so SFDockL only knows the single files once it fetches the list from the server. To choose before anything is downloaded:
+
+1. Switch on **Settings → Downloads → Fetch the file list first**.
+2. Add the SFDL. SFDockL fetches the file list and pauses. The card shows **Choose files**.
+3. **Choose files** opens the details. Untick everything you do not want.
+4. **Start download**. Only ticked files are downloaded.
+
+![Download waiting for your choice](../bilder/en/queue-pick.png)
+
+![Untick files and start the download](../bilder/en/pick-files.png)
+
+SFDockL only stops after the first listing. After resuming, a restart or a new attempt the download runs through. **Resume** in the queue starts it as well, with the current selection.
+
+Without the switch: pause the download as soon as the file list is there, untick, resume. Files you never want (e.g. samples) are deselected for good with **Don't download**.
+
 ## What happens to a download
 
-1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected.
+1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected. With **Fetch the file list first** the download pauses here, see [Choosing files](#choosing-files).
 2. **Downloading**: several connections in parallel, interrupted files are resumed. Free space is checked first.
 3. **Verifying**: size and CRC of every file are compared with the scene original on [srrDB](https://www.srrdb.com), otherwise with the checksums from the SFDL or from SFV files. Broken files are downloaded again (default: up to twice). See [Scene check](#scene-check-srrdb).
 4. **Extracting**: RAR (multi-part and RAR5 too), ZIP and 7z, optionally archives inside archives. No external program is needed.
@@ -498,7 +516,8 @@ All paths are paths **inside the container**. After saving, SFDockL checks wheth
 | Existing files | Resume | or download again or skip |
 | Same SFDL again | Reject | accept the same file a second time? |
 | Downloaded before | Download, but warn | same name finished in the history: warn, reject or download without notice |
-| Add new downloads paused | off | handy for deselecting files or changing the target first |
+| Add new downloads paused | off | handy for changing the target or category first |
+| Fetch the file list first | off | fetches the file list and then pauses so you can untick files, see [Choosing files](#choosing-files) |
 | Delete partial files when canceling | off | preselection in the cancel question |
 | Check free space before downloading | on | if there is not enough space, the download waits and tries again later |
 | Leave at least this much free | 1024 MB | this much should still be free after downloading |

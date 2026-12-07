@@ -387,6 +387,12 @@ func (m *Manager) finish(j *store.Job, r *run, err, cause error) {
 			_ = os.RemoveAll(j.WorkDir)
 			m.note(j.ID, "info", i18n.R("jl.parts_deleted"))
 		}
+	case errors.Is(err, errPick):
+		j.Status = store.StatusPaused
+		md := metaOf(j)
+		md.Pick = true
+		setMeta(j, md)
+		m.note(j.ID, "info", i18n.R("jl.pick"))
 	case errors.Is(err, errReview):
 		j.Status, j.Error, j.ErrorKind, j.ErrorRef = store.StatusReview, "", "", nil
 		m.note(j.ID, "info", i18n.R("jl.review"))
@@ -502,6 +508,10 @@ func (m *Manager) Resume(ctx context.Context, id int64) error {
 			return ErrState
 		}
 		j.Status, j.NextTry, j.Error, j.ErrorKind, j.ErrorRef = store.StatusQueued, time.Time{}, "", "", nil
+		if md := metaOf(j); md.Pick {
+			md.Pick = false
+			setMeta(j, md)
+		}
 		return nil
 	})
 	if err == nil {

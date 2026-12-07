@@ -101,6 +101,7 @@ Jeder Eintrag zeigt Status, Name, Fortschrittsbalken und darunter geladene Menge
 | Verschiebt | legt das Ergebnis ins Ziel |
 | Zu prüfen | fertig, wartet aber darauf, dass du eine Kategorie wählst, siehe [Zu prüfen](#zu-prüfen) |
 | Angehalten | von dir angehalten |
+| Dateien wählen | die Dateiliste ist geholt, der Download wartet auf deine Auswahl, siehe [Dateien auswählen](#dateien-auswählen) |
 | Neuer Versuch HH:MM | Fehler, der von selbst vorbeigehen kann (Server voll, Verbindung weg, zu wenig Platz). SFDockL versucht es zur angegebenen Zeit erneut. |
 
 Die Knöpfe rechts an jedem Eintrag:
@@ -137,7 +138,7 @@ Ein Klick auf den Namen öffnet die Details.
 | Priorität | Sehr hoch bis Sehr niedrig. Höhere Priorität startet zuerst, bei gleicher Priorität zählt die Reihenfolge der Liste. |
 | Eigenes Ziel | anderer Zielordner nur für diesen Download, z. B. `/filme`. Leer = Standard-Ziel oder Ziel der Kategorie. Der Ordner muss im Container eingebunden sein. |
 
-**Dateien**: Häkchen entfernen, um einzelne Dateien nicht zu laden (z. B. ein Sample oder eine zweite Tonspur).
+**Dateien**: Häkchen entfernen, um einzelne Dateien nicht zu laden (z. B. ein Sample oder eine zweite Tonspur). Das geht, solange der Download nicht läuft, siehe [Dateien auswählen](#dateien-auswählen).
 
 **Protokoll**: alles, was mit diesem Download passiert ist.
 
@@ -145,9 +146,26 @@ Ein Klick auf den Namen öffnet die Details.
 
 Mit `Esc` oder dem Kreuz oben rechts schließt du die Details.
 
+## Dateien auswählen
+
+Bei einer SFDL mit mehreren Filmen oder vielen Folgen willst du oft nur einen Teil. Die meisten SFDL nennen nur den Ordner. Die einzelnen Dateien kennt SFDockL erst, wenn es die Liste vom Server holt. Damit du vorher auswählen kannst:
+
+1. **Einstellungen → Downloads → Erst nur die Dateiliste holen** einschalten.
+2. SFDL hinzufügen. SFDockL holt die Dateiliste und hält an. Die Karte zeigt **Dateien wählen**.
+3. **Dateien wählen** öffnet die Details. Nimm das Häkchen bei allem weg, was nicht geladen werden soll.
+4. **Laden starten**. Geladen wird nur, was ein Häkchen hat.
+
+![Download wartet auf die Auswahl](../bilder/en/queue-pick.png)
+
+![Dateien abwählen und Laden starten](../bilder/en/pick-files.png)
+
+SFDockL hält nur nach dem ersten Einlesen an. Nach dem Fortsetzen, nach einem Neustart oder bei einem neuen Versuch läuft der Download durch. **Fortsetzen** in der Warteschlange startet ihn ebenfalls, mit der Auswahl, die gerade gilt.
+
+Ohne den Schalter geht es auch: Download anhalten, sobald die Dateiliste da ist, Häkchen wegnehmen, fortsetzen. Was du nie willst (z. B. Samples), wählst du dauerhaft über **Nicht laden** ab.
+
 ## Was mit einem Download passiert
 
-1. **Liste holen**: SFDockL meldet sich am FTP-Server an und liest die Dateiliste. Dateien, die auf **Nicht laden** passen, werden abgewählt.
+1. **Liste holen**: SFDockL meldet sich am FTP-Server an und liest die Dateiliste. Dateien, die auf **Nicht laden** passen, werden abgewählt. Mit **Erst nur die Dateiliste holen** hält der Download hier an, siehe [Dateien auswählen](#dateien-auswählen).
 2. **Laden**: mehrere Verbindungen parallel, unterbrochene Dateien werden fortgesetzt. Vorher wird geprüft, ob genug Platz frei ist.
 3. **Prüfen**: Größe und CRC jeder Datei werden mit dem Scene-Original bei [srrDB](https://www.srrdb.com) verglichen, sonst mit den Prüfsummen aus der SFDL oder aus SFV-Dateien. Kaputte Dateien werden neu geladen (Standard: bis zu zweimal). Siehe [Scene-Prüfung](#scene-prüfung-srrdb).
 4. **Entpacken**: RAR (auch mehrteilig und RAR5), ZIP und 7z, auf Wunsch auch Archive in Archiven. Ein externes Programm ist nicht nötig.
@@ -500,7 +518,8 @@ Alle Pfade sind Pfade **im Container**. Nach dem Speichern prüft SFDockL, ob di
 | Vorhandene Dateien | Fortsetzen | oder neu laden oder überspringen |
 | Gleiche SFDL nochmal | Ablehnen | dieselbe Datei ein zweites Mal annehmen? |
 | Schon einmal geladen | Laden, aber warnen | gleicher Name im Verlauf als fertig: warnen, ablehnen oder ohne Hinweis laden |
-| Neue Downloads angehalten anlegen | aus | praktisch, um vorher Dateien abzuwählen oder das Ziel zu ändern |
+| Neue Downloads angehalten anlegen | aus | praktisch, um vorher das Ziel oder die Kategorie zu ändern |
+| Erst nur die Dateiliste holen | aus | holt die Dateiliste und hält dann an, damit du Dateien abwählen kannst, siehe [Dateien auswählen](#dateien-auswählen) |
 | Beim Abbrechen Teildateien löschen | aus | Vorauswahl in der Abbrechen-Frage |
 | Vor dem Laden Platz prüfen | an | reicht der Platz nicht, wartet der Download und versucht es später wieder |
 | Danach mindestens frei | 1024 MB | so viel soll nach dem Laden noch frei sein |

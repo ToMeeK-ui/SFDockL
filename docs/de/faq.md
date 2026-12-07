@@ -165,6 +165,10 @@ So kommt seltener etwas auf „Zu prüfen“:
 
 Mehr im [Handbuch → Zu prüfen](handbuch.md#zu-prüfen).
 
+## Nur einen Teil einer SFDL laden
+
+Schalte **Einstellungen → Downloads → Erst nur die Dateiliste holen** ein. Jeder neue Download holt dann nur die Dateiliste und hält an. In den Details nimmst du das Häkchen bei allem weg, was du nicht willst, und klickst **Laden starten**. Mehr im [Handbuch → Dateien auswählen](handbuch.md#dateien-auswählen).
+
 ## Alles landet im Zielordner statt in den Kategorien
 
 Meist fehlt der **Medienordner** im Container. SFDockL sortiert dann nicht ein, sondern legt jeden Download in den normalen Zielordner. Im Protokoll des Downloads steht dazu die Warnung
