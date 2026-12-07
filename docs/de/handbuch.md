@@ -209,7 +209,7 @@ Die Kategorien stehen unter den Einstellungen. Die erste passende Kategorie von 
 
 Wörter passen als ganze Wörter, Groß- und Kleinschreibung ist egal. Eine Zeile zwischen Schrägstrichen ist ein regulärer Ausdruck, z. B. `/\bS\d{1,2}E\d{1,3}\b/` für Folgen. Gefüllte Felder müssen alle passen, innerhalb eines Feldes reicht eine Zeile. Eine Kategorie ohne Regel wird nur von Hand gewählt (Anzeige „nur von Hand“).
 
-**Vorschau** zeigt, wie die letzten 20 fertigen Downloads mit den Regeln einsortiert würden, so wie sie gerade eingetragen sind, noch vor dem Speichern.
+**Vorschau** zeigt, wie die letzten 20 fertigen Downloads mit den Regeln einsortiert würden, so wie sie gerade eingetragen sind, noch vor dem Speichern. Ist bei einem Download ein TMDB-Titel gewählt, steht unter Ziel auch der Ordnername aus der [Benennung](#benennung).
 
 ### Benennung
 

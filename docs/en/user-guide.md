@@ -207,7 +207,7 @@ The categories are listed below the settings. The first matching category from t
 
 Words match as whole words and ignore case. A line in slashes is a regular expression, e.g. `/\bS\d{1,2}E\d{1,3}\b/` for episodes. All filled fields must match, within a field one line is enough. A category without any rule is only chosen by hand (shown as “manual only”).
 
-**Preview** shows how the last 20 finished downloads would be sorted with the rules as they are right now, before you save.
+**Preview** shows how the last 20 finished downloads would be sorted with the rules as they are right now, before you save. If a TMDB title is chosen for a download, the target also shows the folder name from [Naming](#naming).
 
 ### Naming
 

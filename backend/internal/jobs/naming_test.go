@@ -232,6 +232,12 @@ func TestNamingEndToEnd(t *testing.T) {
 			t.Errorf("%v\n%v", err, tree(t, media))
 		}
 	}
+	// Die Vorschau zeigt den Ordnernamen aus der Vorlage.
+	draft := e.m.Settings().Sort
+	rows, err := e.m.Preview(context.Background(), draft, 20)
+	if err != nil || len(rows) != 1 || rows[0].Target != filepath.ToSlash(dir) {
+		t.Fatalf("Vorschau %+v, %v", rows, err)
+	}
 }
 
 // tvshow.nfo und Poster gehören in den Serienordner, nicht in den Staffelordner.
