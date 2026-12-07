@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/fsutil"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/speedreport"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
@@ -140,6 +141,10 @@ func (m *Manager) writeSpeedreport(j *store.Job, s config.Settings) {
 		return
 	}
 	p := filepath.Join(j.Target, "speedreport.txt")
+	if md := metaOf(j); st.IsDir() && md.Named && md.Spread {
+		// Benannter Ordner, den sich mehrere Downloads teilen (Staffel): der Release-Name hält die Berichte auseinander.
+		p = filepath.Join(j.Target, fsutil.SafeRel(strings.ReplaceAll(j.Name, "/", "_"))+".speedreport.txt")
+	}
 	if !st.IsDir() {
 		p = j.Target + ".speedreport.txt"
 	}

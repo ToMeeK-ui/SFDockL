@@ -149,6 +149,9 @@ func (m *Manager) writeNFO(ctx context.Context, j *store.Job, s config.Settings)
 		base := strings.TrimSuffix(filepath.Base(j.Target), filepath.Ext(j.Target))
 		dir, nfoName, poster, fanart = filepath.Dir(j.Target), base+".nfo", base+"-poster.jpg", base+"-fanart.jpg"
 	}
+	if nd := metaOf(j).NfoDir; nd != "" && st.IsDir() {
+		dir = nd // benannt mit Staffelordner: die NFO gehört in den Serienordner darüber
+	}
 	var written []string
 	if ok, err := writeNew(filepath.Join(dir, nfoName), tmdb.NFO(d)); err != nil {
 		m.note(j.ID, "warn", i18n.R("jl.nfo_failed", "error", err))
