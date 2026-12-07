@@ -17,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/naming"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 )
 
@@ -248,7 +249,13 @@ type Category struct {
 	NoExtract   bool   `json:"no_extract"`   // Archive nicht entpacken
 	StartPaused bool   `json:"start_paused"` // angehalten anlegen (wenn die Kategorie schon beim Hinzufügen passt)
 	NFO         bool   `json:"nfo"`          // NFO-Datei mit Poster und Fanart von TMDB (Kodi/Jellyfin), braucht den TMDB-Key
+	// Benennung beim Einsortieren nach dem gewählten TMDB-Titel, Platzhalter siehe Paket naming. Leer = Release-Name bleibt.
+	RenameDir  string `json:"rename_dir"`  // Ordner unter dem Ziel, mit / für Unterordner („{title} ({year})/Season {season}“)
+	RenameFile string `json:"rename_file"` // Name der Videodatei ohne Endung („{title} - S{season}E{episode}“)
 }
+
+// Named: die Kategorie benennt Ordner oder Dateien beim Einsortieren um.
+func (c Category) Named() bool { return c.RenameDir != "" || c.RenameFile != "" }
 
 // UnmarshalJSON fängt bei null an: fehlende Felder bleiben leer, statt Werte einer
 // Standard-Kategorie an derselben Stelle zu erben (json füllt vorhandene Listen-Elemente).
@@ -538,6 +545,20 @@ func (s *Settings) validateSort(add func(f, key string, kv ...any)) {
 		}
 		if !slices.Contains([]string{"", "normal", "high", "low"}, c.Priority) {
 			add(f+"priority", "val.one_of", "allowed", "normal, high, low")
+		}
+		for k, tpl := range map[string]string{"rename_dir": c.RenameDir, "rename_file": c.RenameFile} {
+			switch code, name := naming.Check(tpl, k == "rename_file"); code {
+			case naming.CodePlaceholder:
+				add(f+k, "val.placeholder", "name", name)
+			case naming.CodeDotDot:
+				add(f+k, "val.no_dotdot")
+			case naming.CodeAbs:
+				add(f+k, "val.rel_path")
+			case naming.CodeSlash:
+				add(f+k, "val.no_slash")
+			case naming.CodeLen:
+				add(f+k, "val.max_len", "max", naming.MaxLen)
+			}
 		}
 		for k, v := range map[string]string{"any": c.Any, "also": c.Also, "not": c.Not, "uploader": c.Uploader, "ext": c.Ext, "xrel": c.Xrel, "learned": c.Learned} {
 			if len(v) > 4000 {

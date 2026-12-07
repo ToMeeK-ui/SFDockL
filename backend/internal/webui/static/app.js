@@ -1607,8 +1607,9 @@ function showFieldErrors(form, r) {
 
 // --- Kategorien (Einstellungen → Einsortieren) ---
 
-const CAT_FIELDS = ["name", "target", "any", "also", "not", "uploader", "ext", "xrel", "learned", "priority", "no_extract", "start_paused", "nfo"];
+const CAT_FIELDS = ["name", "target", "rename_dir", "rename_file", "any", "also", "not", "uploader", "ext", "xrel", "learned", "priority", "no_extract", "start_paused", "nfo"];
 const CAT_BOOL = new Set(["no_extract", "start_paused", "nfo"]);
+const CAT_LINE = new Set(["name", "target", "rename_dir", "rename_file"]); // einzeilige Felder
 const CAT_PRIO = ["", "high", "low"];
 const newCategory = () => Object.fromEntries(CAT_FIELDS.map((k) => [k, CAT_BOOL.has(k) ? false : ""]));
 const hasRule = (c) => [c.any, c.also, c.uploader, c.ext, c.learned].some((v) => (v || "").trim());
@@ -1617,12 +1618,12 @@ const hasRule = (c) => [c.any, c.also, c.uploader, c.ext, c.learned].some((v) =>
 function categoryEditor(box, form, panel, sec) {
   const list = structuredClone(state.settings.sort?.categories || []);
   const open = new Set(); // aufgeklappte Karten
-  const sum = (c) => [c.target, hasRule(c) ? "" : t("cat.manual"), c.priority ? t(`cat.s.${c.priority}`) : "",
+  const sum = (c) => [c.target, hasRule(c) ? "" : t("cat.manual"), c.rename_dir || c.rename_file ? t("cat.s.naming") : "", c.priority ? t(`cat.s.${c.priority}`) : "",
     c.no_extract ? t("cat.s.no_extract") : "", c.start_paused ? t("cat.s.start_paused") : "", c.nfo ? t("cat.s.nfo") : ""].filter(Boolean).join(" · ");
   const ctl = (c, k, id) => {
     if (CAT_BOOL.has(k)) return html`<label class="switch"><input type="checkbox" id="${id}" data-c="${k}" ${c[k] ? "checked" : ""}><span></span></label>`;
     if (k === "priority") return html`<select id="${id}" data-c="${k}">${CAT_PRIO.map((p) => html`<option value="${p}" ${p === (c[k] || "") ? "selected" : ""}>${t(`cat.f.priority.${p || "normal"}`)}</option>`)}</select>`;
-    if (k === "name" || k === "target") return html`<input id="${id}" data-c="${k}" value="${c[k] || ""}" spellcheck="false" class="${k === "target" ? "mono" : ""}">`;
+    if (CAT_LINE.has(k)) return html`<input id="${id}" data-c="${k}" value="${c[k] || ""}" spellcheck="false" class="${k === "name" ? "" : "mono"}">`;
     return html`<textarea id="${id}" data-c="${k}" spellcheck="false" rows="3">${c[k] || ""}</textarea>`;
   };
   const btn = (act, ic, title, cls = "icon") => html`<button type="button" class="${cls}" data-cat="${act}" title="${title}" aria-label="${title}">${icon(ic)}</button>`;

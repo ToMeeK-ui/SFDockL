@@ -148,10 +148,10 @@ func needsReview(j *store.Job, s config.Settings) bool {
 	return j.Category == "" || tmdbUnsure(j, s)
 }
 
-// tmdbUnsure: die Kategorie will eine NFO, TMDB hat aber nur unsichere Kandidaten (Poster zur Auswahl).
+// tmdbUnsure: die Kategorie will eine NFO oder benennt um, TMDB hat aber nur unsichere Kandidaten (Poster zur Auswahl).
 func tmdbUnsure(j *store.Job, s config.Settings) bool {
 	c, ok := categoryOf(s, j.Category)
-	if !ok || !c.NFO || !tmdbOn(s) {
+	if !ok || (!c.NFO && !c.Named()) || !tmdbOn(s) {
 		return false
 	}
 	r := tmdbInfo(j)
