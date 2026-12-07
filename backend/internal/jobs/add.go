@@ -111,7 +111,9 @@ func (m *Manager) Add(ctx context.Context, filename string, data []byte, source 
 	if err != nil {
 		return nil, err
 	}
-	if s.Downloads.StartPaused || cat.StartPaused {
+	// Mit „Erst nur die Dateiliste holen“ hält der Job ohnehin nach dem Einlesen an.
+	startPaused := (s.Downloads.StartPaused || cat.StartPaused) && !s.Downloads.PickFiles
+	if startPaused {
 		j.Status = store.StatusPaused
 		_ = m.st.SaveJob(ctx, j)
 	}
@@ -119,7 +121,7 @@ func (m *Manager) Add(ctx context.Context, filename string, data []byte, source 
 	if category != "" {
 		m.note(j.ID, "info", i18n.R("jl.category", "category", category))
 	}
-	if cat.StartPaused && !s.Downloads.StartPaused {
+	if startPaused && cat.StartPaused && !s.Downloads.StartPaused {
 		m.note(j.ID, "info", i18n.R("jl.cat_paused", "category", category))
 	}
 	if res.WarningRef != nil {

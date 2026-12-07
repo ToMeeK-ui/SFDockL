@@ -151,13 +151,15 @@ Mit `Esc` oder dem Kreuz oben rechts schließt du die Details.
 Bei einer SFDL mit mehreren Filmen oder vielen Folgen willst du oft nur einen Teil. Die meisten SFDL nennen nur den Ordner. Die einzelnen Dateien kennt SFDockL erst, wenn es die Liste vom Server holt. Damit du vorher auswählen kannst:
 
 1. **Einstellungen → Downloads → Erst nur die Dateiliste holen** einschalten.
-2. SFDL hinzufügen. SFDockL holt die Dateiliste und hält an. Die Karte zeigt **Dateien wählen**.
+2. SFDL hinzufügen. SFDockL holt sofort die Dateiliste und hält an. Die Karte zeigt **Dateien wählen**.
 3. **Dateien wählen** öffnet die Details. Nimm das Häkchen bei allem weg, was nicht geladen werden soll.
 4. **Laden starten**. Geladen wird nur, was ein Häkchen hat.
 
 ![Download wartet auf die Auswahl](../bilder/en/queue-pick.png)
 
 ![Dateien abwählen und Laden starten](../bilder/en/pick-files.png)
+
+Die Liste kommt auch, wenn gerade alle Download-Plätze belegt sind, die Warteschlange angehalten ist oder **Neue Downloads angehalten anlegen** an ist. Höchstens zwei Downloads holen gleichzeitig ihre Liste. Geladen wird erst nach **Laden starten**, wenn ein Platz frei ist.
 
 SFDockL hält nur nach dem ersten Einlesen an. Nach dem Fortsetzen, nach einem Neustart oder bei einem neuen Versuch läuft der Download durch. **Fortsetzen** in der Warteschlange startet ihn ebenfalls, mit der Auswahl, die gerade gilt.
 
@@ -218,7 +220,7 @@ Wörter passen als ganze Wörter, Groß- und Kleinschreibung ist egal. Eine Zeil
 
 **Zu prüfen** legt fest, wann ein Download vor dem Verschieben auf dich wartet:
 
-- **Wenn keine Kategorie passt oder der TMDB-Titel unsicher ist** (Standard)
+- **Bei Unsicherheit** (Standard): keine Kategorie passt oder der TMDB-Titel ist unsicher
 - **Immer**
 - **Nie**: ohne Kategorie geht der Download in das normale Ziel
 
@@ -601,7 +603,7 @@ Siehe [Einsortieren nach Kategorien](#einsortieren-nach-kategorien).
 |---|---|---|
 | Automatisch einsortieren | an | |
 | Medienordner | `/media` | darunter liegen die Ziele der Kategorien |
-| Zu prüfen | wenn keine Kategorie passt oder der TMDB-Titel unsicher ist | oder immer, oder nie |
+| Zu prüfen | Bei Unsicherheit (keine Kategorie passt oder der TMDB-Titel ist unsicher) | oder immer, oder nie |
 | xREL fragen | an | nur der Release-Name geht an xREL |
 | Ausweich-Adresse von xREL | aus | `api-alternate.xrel.top`, falls `api.xrel.to` nicht erreichbar ist |
 | TMDB-API-Key | leer | ohne Key ist TMDB aus |

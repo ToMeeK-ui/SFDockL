@@ -149,13 +149,15 @@ Close the details with `Esc` or the cross at the top right.
 An SFDL with several movies or many episodes often has more than you want. Most SFDL files only name the folder, so SFDockL only knows the single files once it fetches the list from the server. To choose before anything is downloaded:
 
 1. Switch on **Settings → Downloads → Fetch the file list first**.
-2. Add the SFDL. SFDockL fetches the file list and pauses. The card shows **Choose files**.
+2. Add the SFDL. SFDockL fetches the file list right away and pauses. The card shows **Choose files**.
 3. **Choose files** opens the details. Untick everything you do not want.
 4. **Start download**. Only ticked files are downloaded.
 
 ![Download waiting for your choice](../bilder/en/queue-pick.png)
 
 ![Untick files and start the download](../bilder/en/pick-files.png)
+
+The list comes even when all download slots are busy, the queue is paused or **Add new downloads paused** is on. At most two downloads fetch their list at the same time. Downloading only starts after **Start download**, once a slot is free.
 
 SFDockL only stops after the first listing. After resuming, a restart or a new attempt the download runs through. **Resume** in the queue starts it as well, with the current selection.
 
@@ -216,7 +218,7 @@ Words match as whole words and ignore case. A line in slashes is a regular expre
 
 **To review** decides when a download waits for you before it is moved:
 
-- **When no category matches or the TMDB title is uncertain** (default)
+- **When unsure** (default): no category matches or the TMDB title is uncertain
 - **Always**
 - **Never**: without a category, the download goes to the normal target
 
@@ -599,7 +601,7 @@ See [Sorting into categories](#sorting-into-categories).
 |---|---|---|
 | Sort automatically | on | |
 | Media folder | `/media` | category targets live below it |
-| To review | when no category matches or the TMDB title is unsure | or always, or never |
+| To review | When unsure (no category matches or the TMDB title is uncertain) | or always, or never |
 | Ask xREL | on | only the release name is sent |
 | xREL fallback address | off | `api-alternate.xrel.top`, in case `api.xrel.to` cannot be reached |
 | TMDB API key | empty | without a key TMDB is off |

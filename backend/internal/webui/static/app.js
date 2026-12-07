@@ -45,6 +45,9 @@ function saveOpen() {
 
 const STEPS = ["index", "download", "verify", "extract", "cleanup", "move"];
 
+// wbr: Release-Namen dürfen nach „.“, „_“ und „-“ umbrechen statt mitten im Wort.
+const wbr = (s) => html`${(s || "").split(/(?<=[._-])/).map((p) => html`${p}<wbr>`)}`;
+
 // isPick: angehalten nach dem Einlesen der Dateiliste („Erst nur die Dateiliste holen“).
 const isPick = (j) => j.status === "paused" && !!j.meta?.pick;
 
@@ -662,7 +665,7 @@ function renderJob(j) {
   }
   el.className = `job glass ${j.status}${extracting(j) || moving(j) ? " extracting" : ""}`;
   $(".c", el).innerHTML = str(chip(j));
-  $(".job-name", el).textContent = j.name;
+  $(".job-name", el).innerHTML = str(wbr(j.name));
   $(".job-name", el).title = j.name;
   // Knöpfe nur neu bauen, wenn sich etwas Sichtbares ändert (sonst gehen Klicks verloren).
   const key = `${j.status}|${i}|${state.order.length}`;
@@ -1050,6 +1053,7 @@ async function fillSheet(id) {
   const j = d.job;
   const done = FINISHED.has(j.status);
   const running = j.status === "running";
+  const pickable = !done && !running && j.status !== "review"; // Dateien noch abwählbar
   const files = d.files || [];
   if (!state.settings) await loadCats();
   if (state.sheet !== s) return;
@@ -1064,7 +1068,7 @@ async function fillSheet(id) {
       ${done && j.status !== "done" ? html`<button data-act="retry">${icon("retry")} ${t("sheet.retry")}</button>` : ""}
       ${done && !j.moving ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
       <button class="icon" data-act="close" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x")}</button></div>
-    <h2 class="nm" id="sheet-nm" tabindex="-1">${j.name}</h2>
+    <h2 class="nm" id="sheet-nm" tabindex="-1">${wbr(j.name)}</h2>
     <div class="bar"><i data-p="${percent(j)}"></i></div>
     ${j.error ? html`<p class="err">${jobError(j)}</p>` : ""}
     <section><h4>${t("sheet.overview")}</h4><div class="kv">
@@ -1094,9 +1098,9 @@ async function fillSheet(id) {
       <div class="actions span2"><button class="primary" type="submit">${icon("check")} ${t("common.save")}</button></div>
     </form><datalist id="cats">${catNames().map((n) => html`<option value="${n}"></option>`)}</datalist></section>` : ""}
     ${files.length ? html`<section><h4>${t("sheet.files_n", { n: files.length })}</h4>
-      ${!done && !running ? html`<p class="hint">${t("sheet.files_hint")}</p>` : ""}
+      ${pickable ? html`<p class="hint">${t("sheet.files_hint")}</p>` : ""}
       <div class="files">${files.map((f) => html`<label class="file">
-        <input type="checkbox" data-f="${f.id}" ${f.selected ? "checked" : ""} ${done || running ? "disabled" : ""}>
+        <input type="checkbox" data-f="${f.id}" ${f.selected ? "checked" : ""} ${pickable ? "" : "disabled"}>
         <span class="grow mono" title="${f.rel}">${f.rel}</span>
         <span class="chip ${f.status === "done" ? "done" : f.status === "failed" ? "failed" : f.status === "active" ? "running" : ""}">${bytes(f.size)}</span>
       </label>`)}</div>

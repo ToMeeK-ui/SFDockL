@@ -81,6 +81,7 @@ type Manager struct {
 // run ist der Laufzeitzustand eines aktiven Jobs.
 type run struct {
 	cancel      context.CancelCauseFunc
+	listOnly    bool         // holt nur die Dateiliste („Erst nur die Dateiliste holen“), zählt nicht als Download-Platz
 	bytes       atomic.Int64 // erledigte Bytes (inkl. vorher vorhandener)
 	files       atomic.Int64 // fertige Dateien
 	conns       atomic.Int32
@@ -196,15 +197,32 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 }
 
-// schedule startet wartende Jobs, solange Plätze frei sind.
+// maxListing: so viele Jobs holen gleichzeitig nur ihre Dateiliste (schont die Anmeldungen am Server).
+const maxListing = 2
+
+// needsList: Job hat noch keine Dateiliste und soll sie bei „Erst nur die Dateiliste holen“ sofort holen.
+func needsList(j *store.Job) bool {
+	return j.FilesTotal == 0 && j.BytesTotal == 0 && (j.Step == "" || j.Step == StepIndex)
+}
+
+// schedule startet wartende Jobs, solange Plätze frei sind. Mit „Erst nur die Dateiliste holen“
+// holen neue Jobs ihre Liste sofort, auch wenn alle Plätze belegt sind oder die Warteschlange angehalten ist.
 func (m *Manager) schedule(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
 	m.mu.Lock()
-	paused, limit, n := m.paused, m.set.Downloads.MaxJobs, len(m.running)
+	paused, limit, pick := m.paused, m.set.Downloads.MaxJobs, m.set.Downloads.PickFiles
+	n, listing := 0, 0
+	for _, r := range m.running {
+		if r.listOnly {
+			listing++
+		} else {
+			n++
+		}
+	}
 	m.mu.Unlock()
-	if paused || n >= limit {
+	if (paused || n >= limit) && (!pick || listing >= maxListing) {
 		return
 	}
 	list, err := m.st.Jobs(ctx, store.JobFilter{})
@@ -214,9 +232,6 @@ func (m *Manager) schedule(ctx context.Context) {
 	}
 	now := time.Now()
 	for _, j := range list {
-		if n >= limit {
-			break
-		}
 		m.mu.Lock()
 		_, busy := m.running[j.ID]
 		m.mu.Unlock()
@@ -232,12 +247,22 @@ func (m *Manager) schedule(ctx context.Context) {
 		default:
 			continue
 		}
-		m.start(ctx, j)
+		if pick && needsList(j) {
+			if listing < maxListing {
+				m.start(ctx, j, true)
+				listing++
+			}
+			continue
+		}
+		if paused || n >= limit {
+			continue
+		}
+		m.start(ctx, j, false)
 		n++
 	}
 }
 
-func (m *Manager) start(ctx context.Context, j *store.Job) {
+func (m *Manager) start(ctx context.Context, j *store.Job, listOnly bool) {
 	j.Status, j.Error, j.ErrorKind, j.ErrorRef, j.NextTry = store.StatusRunning, "", "", nil, time.Time{}
 	if j.Started.IsZero() {
 		j.Started = time.Now()
@@ -247,7 +272,7 @@ func (m *Manager) start(ctx context.Context, j *store.Job) {
 		return
 	}
 	jctx, cancel := context.WithCancelCause(ctx)
-	r := &run{cancel: cancel, started: time.Now()}
+	r := &run{cancel: cancel, started: time.Now(), listOnly: listOnly}
 	r.bytes.Store(j.BytesDone)
 	r.files.Store(int64(j.FilesDone))
 	r.lastBytes = j.BytesDone
