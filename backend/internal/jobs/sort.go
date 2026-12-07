@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/fsutil"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/naming"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/sorting"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/xrel"
@@ -464,7 +466,7 @@ func (m *Manager) Preview(ctx context.Context, draft config.Sort, n int) ([]Prev
 		cp.Category, cp.CatManual, cp.Target = res.Category, false, ""
 		out = append(out, PreviewRow{
 			ID: j.ID, Name: j.Name, Old: j.Category, New: res.Category, By: res.By, Ext: ext, Uploader: j.Uploader,
-			Target: previewTarget(&cp, s), Review: needsReview(&cp, s),
+			Target: previewName(previewTarget(&cp, s), &cp, s), Review: needsReview(&cp, s),
 		})
 	}
 	return out, nil
@@ -480,4 +482,19 @@ func previewTarget(j *store.Job, s config.Settings) string {
 		return c.Target
 	}
 	return filepath.ToSlash(filepath.Join(s.Sort.MediaDir, fsutil.SafeRel(c.Target)))
+}
+
+// previewName hängt für die Vorschau den Ordnernamen aus der Vorlage der Kategorie an, wenn beim
+// Job ein TMDB-Titel gewählt ist und sich alle Platzhalter aus dem Job-Namen füllen lassen.
+func previewName(dir string, j *store.Job, s config.Settings) string {
+	c, ok := sorting.Find(s.Sort.Categories, j.Category)
+	cd, picked := tmdbInfo(j).Pick()
+	if !ok || !picked || !tmdbOn(s) {
+		return dir
+	}
+	name, ok := naming.Folder(c.RenameDir, naming.Values{Title: cd.Title, Original: cd.Original, Year: cd.Year, TMDBID: cd.ID, Release: j.Name}, j.Name)
+	if !ok {
+		return dir
+	}
+	return path.Join(filepath.ToSlash(dir), name)
 }
