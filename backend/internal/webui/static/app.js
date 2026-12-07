@@ -45,12 +45,16 @@ function saveOpen() {
 
 const STEPS = ["index", "download", "verify", "extract", "cleanup", "move"];
 
+// isPick: angehalten nach dem Einlesen der Dateiliste („Erst nur die Dateiliste holen“).
+const isPick = (j) => j.status === "paused" && !!j.meta?.pick;
+
 function statusText(j) {
   if (j.moving) return t("step.move");
   switch (j.status) {
     case "running": return STEPS.includes(j.step) ? t(`step.${j.step}`) : t("status.running");
     case "waiting": return isZero(j.next_try) ? t("status.retry_soon") : t("status.retry_at", { time: hhmm(j.next_try) });
-    case "queued": case "paused": case "review": case "done": case "failed": case "canceled": return t(`status.${j.status}`);
+    case "paused": return t(isPick(j) ? "status.pick" : "status.paused");
+    case "queued": case "review": case "done": case "failed": case "canceled": return t(`status.${j.status}`);
     default: return j.status;
   }
 }
@@ -68,7 +72,7 @@ function loadCats() {
 }
 const chip = (j) => j.moving
   ? html`<span class="chip running">${icon("folder")}${statusText(j)}</span>`
-  : html`<span class="chip ${j.status}">${icon(STATUS_ICON[j.status] || "list")}${statusText(j)}</span>`;
+  : html`<span class="chip ${j.status}">${icon(isPick(j) ? "list" : STATUS_ICON[j.status] || "list")}${statusText(j)}</span>`;
 
 // extracting: läuft gerade das Entpacken mit bekannter Menge?
 const extracting = (j) => j.status === "running" && j.step === "extract" && j.ext_total > 0;
@@ -677,7 +681,17 @@ function renderJob(j) {
 }
 
 // „Zu prüfen“: Kategorie wählen und einsortieren, direkt in der Karte.
+// „Dateien wählen“: Hinweis mit Knopf zum Detailfenster.
 function sortRow(box, j) {
+  if (isPick(j)) {
+    if (box.dataset.k !== "pick") {
+      box.dataset.k = "pick";
+      box.innerHTML = str(html`<span class="grow">${t("job.pick_hint")}</span>
+        <button class="primary" data-act="open">${icon("list")} ${t("job.pick")}</button>`);
+    }
+    box.hidden = false;
+    return;
+  }
   if (j.status !== "review") {
     if (!box.hidden) { box.hidden = true; box.innerHTML = ""; box.dataset.k = ""; }
     return;
@@ -1044,6 +1058,7 @@ async function fillSheet(id) {
   const again = f && (f.id ? `#${f.id}` : f.dataset.act ? `[data-act="${f.dataset.act}"]` : "");
   mount(s.el, html`
     <div class="toolbar"><span class="c">${chip(j)}</span><div class="grow"></div>
+      ${isPick(j) ? html`<button class="primary" data-act="start">${icon("play")} ${t("sheet.pick_start")}</button>` : ""}
       ${j.status === "review" ? html`<button class="primary" data-act="sort">${icon("folder")} ${t("job.sort")}</button>` : ""}
       ${j.error_kind === "verify" && j.step === "verify" && (j.status === "failed" || j.status === "waiting") ? html`<button class="primary" data-act="accept" title="${t("sheet.accept_hint")}">${icon("folder")} ${t("sheet.accept")}</button>` : ""}
       ${done && j.status !== "done" ? html`<button data-act="retry">${icon("retry")} ${t("sheet.retry")}</button>` : ""}
@@ -1084,7 +1099,8 @@ async function fillSheet(id) {
         <input type="checkbox" data-f="${f.id}" ${f.selected ? "checked" : ""} ${done || running ? "disabled" : ""}>
         <span class="grow mono" title="${f.rel}">${f.rel}</span>
         <span class="chip ${f.status === "done" ? "done" : f.status === "failed" ? "failed" : f.status === "active" ? "running" : ""}">${bytes(f.size)}</span>
-      </label>`)}</div></section>` : ""}
+      </label>`)}</div>
+      ${isPick(j) ? html`<div class="actions"><button class="primary" data-act="start">${icon("play")} ${t("sheet.pick_start")}</button></div>` : ""}</section>` : ""}
     ${d.speedreport ? html`<section><h4>${t("sheet.speedreport")}</h4><textarea id="sr" class="mono" readonly rows="${Math.min(12, d.speedreport.split("\n").length + 1)}">${d.speedreport}</textarea>
       <div class="actions"><button type="button" data-act="sr-copy">${icon("copy")} ${t("common.copy")}</button>
       <a class="btn" href="/api/v1/jobs/${j.id}/speedreport?download=1" download>${icon("download")} ${t("common.download")}</a></div></section>` : ""}
@@ -1125,6 +1141,7 @@ async function fillSheet(id) {
         // Die Verlaufszeile zieht über das Job-Ereignis nach; route() würde die Details schließen.
         return fillSheet(id);
       }
+      if (act === "start") { await api("POST", `/jobs/${id}/resume`); toast(t("sheet.pick_started")); return closeSheet(); }
       if (act === "accept") { await api("POST", `/jobs/${id}/accept`); toast(t("sheet.accepted")); closeSheet(); hist.cache = null; route(); }
       if (act === "retry") { await api("POST", `/jobs/${id}/retry`); toast(t("sheet.retried")); closeSheet(); hist.cache = null; route(); }
       if (act === "delete") {

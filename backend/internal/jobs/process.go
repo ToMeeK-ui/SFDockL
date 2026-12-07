@@ -37,6 +37,9 @@ const (
 	StepMove     = "move"
 )
 
+// errPick: Die Dateiliste ist eingelesen, der Job hält an, damit Dateien gewählt werden können.
+var errPick = errors.New("waiting for file selection")
+
 // process führt alle Schritte aus. Nach einem Neustart geht es beim gespeicherten Schritt weiter.
 func (m *Manager) process(ctx context.Context, j *store.Job, r *run) error {
 	s := m.Settings()
@@ -361,6 +364,11 @@ func (m *Manager) fetchAll(ctx context.Context, j *store.Job, r *run, s config.S
 	}
 	rememberDirs(remotes)
 	files := make([]store.File, 0, len(remotes))
+	// Erstes Einlesen? Nur dann hält „Erst nur die Dateiliste holen“ an, nach dem Fortsetzen nicht mehr.
+	prev, err := m.st.Files(ctx, j.ID)
+	if err != nil {
+		return err
+	}
 	skip := blockPatterns(s.Downloads.Skip + "\n" + s.Cleanup.Blocklist)
 	skipped := 0
 	for _, rm := range remotes {
@@ -408,6 +416,9 @@ func (m *Manager) fetchAll(ctx context.Context, j *store.Job, r *run, s config.S
 	r.bytes.Store(j.BytesDone)
 	r.files.Store(doneFiles)
 	m.note(j.ID, "info", i18n.R("jl.files", "count", j.FilesTotal, "size", j.BytesTotal, "todo", len(todo)))
+	if s.Downloads.PickFiles && len(prev) == 0 {
+		return errPick
+	}
 	if len(todo) > 0 {
 		if err := m.checkSpace(j, s); err != nil {
 			return err

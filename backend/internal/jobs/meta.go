@@ -27,6 +27,7 @@ type jobMeta struct {
 	Plex    *plexHint  `json:"plex,omitempty"`     // Abgleich mit der Plex-Bibliothek
 	Spread  bool       `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
 	Scene   *sceneHint `json:"scene,omitempty"`    // Prüfung gegen srrDB
+	Pick    bool       `json:"pick,omitempty"`     // angehalten nach dem Einlesen: Dateien wählen, dann fortsetzen
 }
 
 func metaOf(j *store.Job) jobMeta {

@@ -295,6 +295,30 @@ def record(browser, out):
         browser.wait(".sheet [data-act='sort']")
         browser.shot(img("review"))
 
+        # "Fetch the file list first": a download stops with its file list, one file gets unticked
+        s = api.call("GET", "/settings")
+        dl = dict(s["downloads"])
+        s["downloads"].update(pick_files=True, duplicate_sfdl="allow", already_loaded="allow")
+        api.call("PUT", "/settings", s)
+        pick_id = api.upload(sfdl[1])["results"][0]["job"]["id"]
+        for _ in range(300):
+            if any(j["id"] == pick_id and j["status"] == "paused" for j in api.call("GET", "/jobs")):
+                break
+            time.sleep(0.5)
+        else:
+            raise SystemExit("download did not stop with its file list")
+        s["downloads"] = dl
+        api.call("PUT", "/settings", s)
+        browser.open("#/queue")
+        browser.wait(f".job[data-id='{pick_id}'] .job-sort [data-act='open']")
+        browser.shot(img("queue-pick"))
+        browser.wait(f".job[data-id='{pick_id}'] .job-sort [data-act='open']", "e.click()")
+        browser.wait(".sheet [data-act='start']")
+        browser.wait(".sheet .files .file:first-child input[data-f]", "e.click()")
+        browser.wait(".sheet .files", "e.scrollIntoView({block: 'center'})")
+        browser.shot(img("pick-files"))
+        api.call("DELETE", f"/jobs/{pick_id}?files=1")
+
         bad_id = checksum_failed(os.path.join(cfg, "sfdockl.db"))
         browser.open("#/history")
         browser.wait(f".row[data-id='{bad_id}']", "e.click()")

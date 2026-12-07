@@ -158,7 +158,7 @@ A job has these fields, among others:
 | `priority` | higher goes first |
 | `category`, `cat_manual` | category, decides the target folder; `cat_manual` = set by hand |
 | `uploader`, `source` | uploader from the SFDL; where it came from (`upload`, `paste`, `watch`, `api`, `create`) |
-| `xrel`, `tmdb`, `meta` | what sorting found out: xREL answer, TMDB candidates and choice; `meta` holds `kind` (movie/series set by hand), `nfo_imdb` (IMDb ID from the NFO) and `plex` (Plex check) |
+| `xrel`, `tmdb`, `meta` | what sorting found out: xREL answer, TMDB candidates and choice; `meta` holds `kind` (movie/series set by hand), `nfo_imdb` (IMDb ID from the NFO), `plex` (Plex check) and `pick` (paused after listing, waiting for the file choice; `POST /jobs/{id}/resume` starts it) |
 | `bytes_total`, `bytes_done` | size and progress in bytes |
 | `files_total`, `files_done` | number of files |
 | `speed`, `eta`, `conns` | bytes per second, remaining time in seconds, open connections (only while downloading) |

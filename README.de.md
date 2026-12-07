@@ -23,6 +23,7 @@ Du legst eine SFDL-Datei ab, SFDockL lädt die Dateien vom FTP-Server, prüft si
 - Mehrere Verbindungen je Download, **Begrenzung je Server** über alle Downloads und **Geschwindigkeitslimit**
 - **Fortsetzbar** nach Abbruch oder Neustart, neue Versuche je nach Fehlerart, Erkennung hängender Verbindungen
 - Wahlweise **SOCKS5-Proxy** für FTP (auf Wunsch auch für MQTT und Telegram)
+- **Dateien auswählen**: auf Wunsch erst nur die Dateiliste holen, abwählen, was du nicht brauchst, dann starten
 - **„Nicht laden“-Muster** und Sperrliste für Dateien, die niemand braucht (z. B. `img001.exe`, `info.zip`)
 - Netzfehler im Klartext statt Fehlercodes
 

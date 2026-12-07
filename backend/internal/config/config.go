@@ -128,6 +128,7 @@ type Downloads struct {
 	DuplicateSFDL  string `json:"duplicate_sfdl"`      // gleiche SFDL nochmal: skip, allow
 	AlreadyLoaded  string `json:"already_loaded"`      // gleicher Name schon fertig: warn, skip, allow
 	StartPaused    bool   `json:"start_paused"`        // neue Jobs angehalten anlegen
+	PickFiles      bool   `json:"pick_files"`          // erst nur die Dateiliste holen, dann anhalten (Dateien wählen)
 	DeleteOnCancel bool   `json:"delete_on_cancel"`    // Teildateien beim Abbrechen löschen
 	SpaceCheck     bool   `json:"space_check"`         // vor dem Laden freien Platz prüfen
 	MinFreeMB      int    `json:"min_free_mb"`         // so viel muss danach noch frei bleiben

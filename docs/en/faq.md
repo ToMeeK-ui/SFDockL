@@ -165,6 +165,10 @@ How to get fewer downloads on “To review”:
 
 More in the [User guide → To review](user-guide.md#to-review).
 
+## Download only part of an SFDL
+
+Switch on **Settings → Downloads → Fetch the file list first**. Every new download then only fetches the file list and pauses. In the details, untick everything you do not want and click **Start download**. More in the [User guide → Choosing files](user-guide.md#choosing-files).
+
 ## Everything ends up in the target folder instead of the categories
 
 Usually the **Media folder** is missing inside the container. SFDockL then does not sort, but puts every download into the normal target folder. The download's log has the warning
