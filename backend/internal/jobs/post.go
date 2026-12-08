@@ -164,7 +164,7 @@ func setModes(dir, fileMode, dirMode string) {
 func (m *Manager) moveToTarget(ctx context.Context, j *store.Job, s config.Settings, r *run) error {
 	target := m.targetFor(j, s)
 	srcDir, dstDir := j.WorkDir, target
-	np := m.applyNaming(j, s)
+	np := m.applyNaming(j, s, target)
 	ownDir, existed := np != nil && np.dir != "", false
 	if ownDir {
 		d, err := fsutil.Join(target, np.dir)
@@ -256,9 +256,10 @@ func namedVideo(rel string) bool {
 }
 
 // applyNaming benennt die Videos (und ihre Untertitel) im Arbeitsordner nach der Vorlage der
-// Kategorie und sagt, in welchen Ordner der Download gehört. nil = keine Benennung: Kategorie ohne
-// Vorlage, kein gewählter TMDB-Titel oder ein Grund aus dem Paket naming (steht dann im Job-Protokoll).
-func (m *Manager) applyNaming(j *store.Job, s config.Settings) *namePlan {
+// Kategorie und sagt, in welchen Ordner unter target der Download gehört. nil = keine Benennung:
+// Kategorie ohne Vorlage, kein gewählter TMDB-Titel, ein Grund aus dem Paket naming oder eine
+// gescheiterte Umbenennung (dann ist alles zurückbenannt). Der Grund steht im Job-Protokoll.
+func (m *Manager) applyNaming(j *store.Job, s config.Settings, target string) *namePlan {
 	c, ok := categoryOf(s, j.Category)
 	if !ok || !c.Named() {
 		return nil
@@ -285,6 +286,14 @@ func (m *Manager) applyNaming(j *store.Job, s config.Settings) *namePlan {
 	plan, err := naming.Build(naming.Input{
 		Dir: c.RenameDir, File: c.RenameFile, Release: j.Name, Root: rootName, Files: files, Video: namedVideo,
 		V: naming.Values{Title: cd.Title, Original: cd.Original, Year: cd.Year, TMDBID: cd.ID, Release: j.Name},
+		Exists: func(dir, name string) bool {
+			p, err := fsutil.Join(target, dir+"/"+name)
+			if err != nil {
+				return false
+			}
+			_, err = os.Lstat(p)
+			return err == nil
+		},
 	})
 	if err != nil {
 		var why naming.Reason
@@ -307,13 +316,23 @@ func (m *Manager) applyNaming(j *store.Job, s config.Settings) *namePlan {
 		from = append(from, f)
 	}
 	sort.Strings(from)
+	type step struct{ src, dst string }
+	var done []step
 	for _, f := range from {
 		src := filepath.Join(root, filepath.FromSlash(f))
 		dst := uniquePath(filepath.Join(root, filepath.FromSlash(plan.Moves[f])), false)
-		if err := os.Rename(src, dst); err != nil {
-			m.debugf(j.ID, "Naming: %s stays, renaming failed: %v", src, err)
-			continue
+		if err := rename(src, dst); err != nil {
+			// Alles oder nichts: Was schon umbenannt ist, bekommt seinen alten Namen zurück.
+			for i := len(done) - 1; i >= 0; i-- {
+				_ = os.MkdirAll(filepath.Dir(done[i].src), 0o775)
+				if uerr := os.Rename(done[i].dst, done[i].src); uerr != nil {
+					m.debugf(j.ID, "Naming: undo %s failed: %v", done[i].dst, uerr)
+				}
+			}
+			m.note(j.ID, "warn", i18n.R("jl.rename_failed", "file", path.Base(f), "error", err))
+			return nil
 		}
+		done = append(done, step{src, dst})
 		m.debugf(j.ID, "Naming: %s is now %s", src, dst)
 		// Unterordner, die dadurch leer wurden (z. B. Subs/), fallen weg.
 		for d := filepath.Dir(src); d != root && os.Remove(d) == nil; d = filepath.Dir(d) {

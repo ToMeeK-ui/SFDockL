@@ -113,7 +113,49 @@ type Values struct {
 // numbers sind Staffel und Folge einer Datei (has* = im Namen gefunden).
 type numbers struct {
 	season, episode       int
+	lastEpisode           int // Doppelfolge „S01E01E02“: letzte Folge (0 = keine)
 	hasSeason, hasEpisode bool
+}
+
+// reMulti findet Doppelfolgen: „S01E01E02“, „S01E01-E02“, „s01e01.e02“.
+var reMulti = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])s\d{1,2}e(\d{1,3})((?:[-._]?e\d{1,3})+)(?:[^a-z0-9]|$)`)
+var reEpisode = regexp.MustCompile(`(?i)e(\d{1,3})`)
+
+// lastEpisode: die letzte Folge einer Doppelfolge im Namen, 0 = keine Doppelfolge, die mit first beginnt.
+func lastEpisode(s string, first int) int {
+	m := reMulti.FindStringSubmatch(s)
+	if m == nil {
+		return 0
+	}
+	if a, _ := strconv.Atoi(m[1]); a != first {
+		return 0
+	}
+	last := 0
+	for _, e := range reEpisode.FindAllStringSubmatch(m[2], -1) {
+		last, _ = strconv.Atoi(e[1])
+	}
+	if last <= first {
+		return 0
+	}
+	return last
+}
+
+var reQuality = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(2160p|1080p|1080i|720p|576p|480p|4k|uhd)(?:[^a-z0-9]|$)`)
+
+// Quality ist die Auflösung aus einem Release-Namen („2160p“), "" = keine. Damit bekommt eine
+// zweite Fassung desselben Titels im selben Ordner einen Namen, den Jellyfin und Plex als Fassung
+// erkennen („Film (2024) - 2160p.mkv“).
+func Quality(release string) string {
+	m := reQuality.FindStringSubmatch(release)
+	if m == nil {
+		return ""
+	}
+	switch q := strings.ToLower(m[1]); q {
+	case "4k", "uhd":
+		return "2160p"
+	default:
+		return q
+	}
 }
 
 // numbersOf sucht Staffel und Folge in den Namen der Reihe nach, der erste Fund je Angabe gilt.
@@ -129,6 +171,7 @@ func numbersOf(sources ...string) numbers {
 		}
 		if !n.hasEpisode && p.Episode > 0 {
 			n.episode, n.hasEpisode = p.Episode, true
+			n.lastEpisode = lastEpisode(s, p.Episode)
 			if !n.hasSeason { // Staffel und Folge aus demselben Namen („S00E03“)
 				n.season, n.hasSeason = p.Season, true
 			}
@@ -166,6 +209,9 @@ func fill(tpl string, v Values, n numbers) (out, missing string) {
 		case "episode":
 			if n.hasEpisode {
 				val = fmt.Sprintf("%02d", n.episode)
+				if n.lastEpisode > 0 { // Doppelfolge wie bei Jellyfin: „S01E01-E02“
+					val += fmt.Sprintf("-E%02d", n.lastEpisode)
+				}
 			}
 		case "release":
 			val = Clean(v.Release)
@@ -205,6 +251,9 @@ type Input struct {
 	Root      string            // Name des Release-Ordners im Arbeitsordner ("" = keiner)
 	Files     []string          // alle Dateien, relativ zum Release-Ordner, mit /
 	Video     func(string) bool // ist die Datei ein Video, das benannt wird (kein Sample)?
+	// Exists sagt, ob es im neuen Ordner (Plan.Dir) schon eine Datei dieses Namens gibt. Dann bekommt
+	// das Video die Auflösung als Fassung angehängt („Film (2024) - 2160p.mkv“). nil = nie.
+	Exists func(dir, name string) bool
 }
 
 // Plan ist das Ergebnis: neuer Ordner und neue Dateinamen.
@@ -237,7 +286,7 @@ func Build(in Input) (Plan, error) {
 				if strings.Contains(in.Dir, "{season}") && (o.hasSeason != n.hasSeason || o.season != n.season) {
 					return Plan{}, Reason{Kind: Mixed, Placeholder: "season"}
 				}
-				if strings.Contains(in.Dir, "{episode}") && (o.hasEpisode != n.hasEpisode || o.episode != n.episode) {
+				if strings.Contains(in.Dir, "{episode}") && (o.hasEpisode != n.hasEpisode || o.episode != n.episode || o.lastEpisode != n.lastEpisode) {
 					return Plan{}, Reason{Kind: Mixed, Placeholder: "episode"}
 				}
 			}
@@ -265,6 +314,17 @@ func Build(in Input) (Plan, error) {
 		taken[strings.ToLower(stem)] = true
 		base := path.Base(f)
 		ext := path.Ext(base)
+		// Zweite Fassung desselben Titels im selben Ordner: Auflösung anhängen. Geht das nicht
+		// (keine Auflösung im Namen, auch schon da), hängt das Verschieben eine Nummer an.
+		if p.Dir != "" && in.Exists != nil && in.Exists(p.Dir, stem+ext) {
+			if q := Quality(in.Release); q != "" {
+				alt := stem + " - " + q
+				if !taken[strings.ToLower(alt)] && !in.Exists(p.Dir, alt+ext) {
+					stem = alt
+					taken[strings.ToLower(alt)] = true
+				}
+			}
+		}
 		stems[strings.ToLower(strings.TrimSuffix(base, ext))] = stem
 		p.place(f, stem+ext)
 	}

@@ -696,6 +696,7 @@ export default {
   "jl.rename_missing_dir": "No naming: {placeholder} cannot be filled for the folder name – the release name stays",
   "jl.rename_collision": "No naming: several videos would get the name {name} – the release name stays",
   "jl.rename_mixed": "No naming: {placeholder} is not the same for all videos, the folder name would be ambiguous – the release name stays",
+  "jl.rename_failed": "No naming: {file} could not be renamed ({error}) – the release name stays",
   "err.unknown_candidate": "This TMDB title does not belong to this download",
   "s.notify": "Notifications",
   "s.notify.text": "Sends status and events to Home Assistant (MQTT), to a webhook (e.g. n8n) and to Telegram. Only names, sizes and categories are sent, never servers or login details.",

@@ -229,7 +229,7 @@ Ohne Benennung behält ein Download beim Einsortieren seinen Release-Namen, z. B
 | `{original}` | Originaltitel, sonst wie `{title}` |
 | `{year}` | Jahr |
 | `{tmdbid}` | Nummer des Titels bei TMDB |
-| `{season}`, `{episode}` | Staffel und Folge, zweistellig. Sie stehen im Dateinamen des Videos, sonst im Ordner darüber, sonst im Release-Namen |
+| `{season}`, `{episode}` | Staffel und Folge, zweistellig. Sie stehen im Dateinamen des Videos, sonst im Ordner darüber, sonst im Release-Namen. Doppelfolgen werden zu `01-E02` (`S01E01-E02`) |
 | `{release}` | Release-Name des Downloads |
 
 So geht SFDockL dabei vor:
@@ -237,9 +237,9 @@ So geht SFDockL dabei vor:
 1. **Nur mit gewähltem TMDB-Titel.** Geraten wird nie.
 2. **Unsicherer Titel:** Der Download wartet unter [Zu prüfen](#zu-prüfen), bis du das richtige Poster antippst. Steht „Zu prüfen“ auf „Nie“ oder ist die Kategorie von Hand gesetzt, wird nicht gewartet und der Release-Name bleibt.
 3. **Kein Treffer, TMDB aus oder „Keiner davon“:** Der Download wird mit seinem Release-Namen einsortiert, im Protokoll des Downloads steht der Grund.
-4. **Alles oder nichts je Download:** Lässt sich ein Platzhalter für ein Video nicht füllen (z. B. keine Folgennummer) oder bekämen zwei Videos denselben Namen, bleibt der ganze Download beim Release-Namen.
+4. **Alles oder nichts je Download:** Lässt sich ein Platzhalter für ein Video nicht füllen (z. B. keine Folgennummer) oder bekämen zwei Videos denselben Namen, bleibt der ganze Download beim Release-Namen. Das gilt auch, wenn sich eine Datei nicht umbenennen lässt: Dann bekommt alles seinen alten Namen zurück, im Protokoll steht eine Warnung.
 5. **Welche Dateien:** Videos bekommen den neuen Namen, die Endung bleibt. Untertitel mit gleichem Namen ziehen mit (`film.de.forced.srt` wird `Film (2024).de.forced.srt`). Samples und alles andere kommen unverändert mit in den Ordner. Mit Ordnername liegen Videos und ihre Untertitel direkt im neuen Ordner, auch wenn sie vorher in Unterordnern lagen.
-6. **Nichts wird überschrieben.** Gibt es den Ordner schon (zweite Folge derselben Staffel), wird hineinsortiert. Gibt es die Datei schon, heißt die neue z. B. `Film (2024) (2).mkv`.
+6. **Nichts wird überschrieben.** Gibt es den Ordner schon (zweite Folge derselben Staffel), wird hineinsortiert. Gibt es die Datei schon (zweite Fassung eines Films), bekommt die neue die Auflösung aus dem Release-Namen, z. B. `Film (2024) - 2160p.mkv`. So erkennen Jellyfin und Plex sie als Fassung desselben Films. Ohne Auflösung im Namen oder wenn es auch die schon gibt, heißt sie z. B. `Film (2024) (2).mkv`.
 7. **Sichere Namen:** Zeichen, die in Dateinamen nicht gehen, werden ersetzt, aus „Mission: Impossible“ wird `Mission - Impossible`.
 
 In einem Ordner, den sich mehrere Downloads teilen (Staffelordner), heißt der Speedreport `<Release-Name>.speedreport.txt`. `tvshow.nfo` und Poster liegen im Serienordner darüber.

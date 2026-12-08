@@ -161,6 +161,37 @@ func TestBuild(t *testing.T) {
 			moves: map[string]string{"f.mkv": "Film.2024.German.1080p.BluRay.x264-GRP.mkv"},
 		},
 		{
+			name: "Doppelfolgen wie bei Jellyfin",
+			in: Input{Dir: "{title} ({year})/Season {season}", File: "{title} - S{season}E{episode}", V: serie,
+				Release: "Serie.S01.German.1080p.WEB.x264-GRP",
+				Files:   []string{"serie.s01e01e02.german-grp.mkv", "serie.s01e03-e04.german-grp.mkv", "serie.s01e05.german-grp.mkv"}},
+			dir: "Serie (2022)/Season 01",
+			nfo: "Serie (2022)",
+			moves: map[string]string{
+				"serie.s01e01e02.german-grp.mkv":  "Serie - S01E01-E02.mkv",
+				"serie.s01e03-e04.german-grp.mkv": "Serie - S01E03-E04.mkv",
+				"serie.s01e05.german-grp.mkv":     "Serie - S01E05.mkv",
+			},
+		},
+		{
+			name: "zweite Fassung im selben Ordner bekommt die Auflösung, Untertitel ziehen mit",
+			in: Input{Dir: movieT, File: movieT, V: film, Release: "Film.2024.German.DL.2160p.UHD.BluRay.x265-GRP",
+				Files:  []string{"film-uhd.mkv", "film-uhd.de.srt"},
+				Exists: func(dir, name string) bool { return dir == "Film (2024)" && name == "Film (2024).mkv" }},
+			dir:   "Film (2024)",
+			nfo:   "Film (2024)",
+			moves: map[string]string{"film-uhd.mkv": "Film (2024) - 2160p.mkv", "film-uhd.de.srt": "Film (2024) - 2160p.de.srt"},
+		},
+		{
+			name: "Fassung schon da: Name bleibt, das Verschieben hängt eine Nummer an",
+			in: Input{Dir: movieT, File: movieT, V: film,
+				Files:  []string{"film.mkv"},
+				Exists: func(dir, name string) bool { return true }},
+			dir:   "Film (2024)",
+			nfo:   "Film (2024)",
+			moves: map[string]string{"film.mkv": "Film (2024).mkv"},
+		},
+		{
 			name:  "fester Ordner davor: NFO-Ordner ist der ganze Pfad",
 			in:    Input{Dir: "Sammlung/{title} ({year})", V: film, Files: []string{"f.mkv"}},
 			dir:   "Sammlung/Film (2024)",
@@ -178,6 +209,39 @@ func TestBuild(t *testing.T) {
 		}
 		if len(p.Moves) != len(tc.moves) || (len(tc.moves) > 0 && !reflect.DeepEqual(p.Moves, tc.moves)) {
 			t.Errorf("%s: Dateien %v, erwartet %v", tc.name, p.Moves, tc.moves)
+		}
+	}
+}
+
+func TestQuality(t *testing.T) {
+	for in, want := range map[string]string{
+		"Film.2024.German.DL.2160p.UHD.BluRay.x265-GRP": "2160p",
+		"Film.2024.German.1080p.BluRay.x264-GRP":        "1080p",
+		"Film.2024.German.4K.WEB.h265-GRP":              "2160p",
+		"Film.2024.German.720p.WEB.x264-GRP":            "720p",
+		"Film.2024.German.DVDRip.x264-GRP":              "",
+		"Film.1080.Grad.2024.German-GRP":                "",
+	} {
+		if got := Quality(in); got != want {
+			t.Errorf("Quality(%q) = %q, erwartet %q", in, got, want)
+		}
+	}
+}
+
+func TestLastEpisode(t *testing.T) {
+	for _, tc := range []struct {
+		in          string
+		first, want int
+	}{
+		{"serie.s01e01e02.mkv", 1, 2},
+		{"Serie.S01E01-E03.German-GRP", 1, 3},
+		{"serie_s01e07.e08.mkv", 7, 8},
+		{"serie.s01e05.mkv", 5, 0},
+		{"serie.s01e02e01.mkv", 2, 0}, // rückwärts ist keine Doppelfolge
+		{"serie.s01e01.episode.mkv", 1, 0},
+	} {
+		if got := lastEpisode(tc.in, tc.first); got != tc.want {
+			t.Errorf("lastEpisode(%q, %d) = %d, erwartet %d", tc.in, tc.first, got, tc.want)
 		}
 	}
 }

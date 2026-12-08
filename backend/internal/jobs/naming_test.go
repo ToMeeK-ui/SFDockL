@@ -146,14 +146,46 @@ func TestNamingNeverOverwrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(dir, "Film (2024).mkv"), []byte("alt"), 0o644)
+	// Zweite Fassung: bekommt die Auflösung aus dem Release-Namen (Jellyfin/Plex erkennen das als Fassung).
 	j := e.workJob(filmRel, "Movies", filmPick, map[string]string{filmRel + "/film.mkv": "neu"})
 	e.move(j)
-	wantTree(t, dir, "Film (2024) (2).mkv", "Film (2024).mkv")
+	wantTree(t, dir, "Film (2024) - 1080p.mkv", "Film (2024).mkv")
 	if b, _ := os.ReadFile(filepath.Join(dir, "Film (2024).mkv")); string(b) != "alt" {
 		t.Fatalf("überschrieben: %q", b)
 	}
 	if md := metaOf(j); j.Target != dir || !md.Spread {
 		t.Fatalf("bestehender Ordner: Ziel %q, meta %+v", j.Target, md)
+	}
+	// Dieselbe Fassung noch einmal: Nummer statt Überschreiben.
+	j = e.workJob(filmRel, "Movies", filmPick, map[string]string{filmRel + "/film.mkv": "noch einmal"})
+	e.move(j)
+	wantTree(t, dir, "Film (2024) (2).mkv", "Film (2024) - 1080p.mkv", "Film (2024).mkv")
+}
+
+// Scheitert eine Umbenennung, wird alles zurückbenannt und der Release-Name bleibt.
+func TestNamingRollback(t *testing.T) {
+	e, media := nameEnv(t)
+	calls := 0
+	old := rename
+	rename = func(a, b string) error {
+		if calls++; calls == 2 {
+			return os.ErrPermission
+		}
+		return os.Rename(a, b)
+	}
+	t.Cleanup(func() { rename = old })
+	rel := "Serie.S01.German.1080p.WEB.x264-GRP"
+	j := e.workJob(rel, "Serien", seriePick, map[string]string{
+		rel + "/Subs/serie.s01e01.mkv": "1",
+		rel + "/serie.s01e02.mkv":      "2",
+	})
+	e.move(j)
+	wantTree(t, filepath.Join(media, "tvshows"), rel+"/Subs/serie.s01e01.mkv", rel+"/serie.s01e02.mkv")
+	if md := metaOf(j); md.Named {
+		t.Fatalf("als benannt markiert: %+v", md)
+	}
+	if logs := e.logs(j.ID); !strings.Contains(logs, "ließ sich nicht umbenennen") || strings.Contains(logs, "Nach der Vorlage") {
+		t.Fatalf("Protokoll:\n%s", logs)
 	}
 }
 
