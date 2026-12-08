@@ -5,6 +5,7 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -173,5 +174,39 @@ func TestUnmaskNewAddress(t *testing.T) {
 	typed.Unmask(old)
 	if typed.Plex.Token != "neuer-token" {
 		t.Fatal("neu eingetragener Token muss bleiben")
+	}
+}
+
+// Benennung je Kategorie: Vorlagen für Ordner und Datei.
+func TestValidateNaming(t *testing.T) {
+	s := Defaults()
+	s.Sort.Categories = []Category{
+		{Name: "Gut", RenameDir: "{title} ({year})/Season {season}", RenameFile: "{title} - S{season}E{episode}"},
+		{Name: "Platzhalter", RenameDir: "{titel}", RenameFile: "{title"},
+		{Name: "Pfad", RenameDir: "{title}/../raus", RenameFile: "{title}/{year}"},
+		{Name: "Absolut", RenameDir: "/media/{title}"},
+		{Name: "Lang", RenameFile: strings.Repeat("x", 201)},
+	}
+	want := map[string]string{
+		"sort.categories.1.rename_dir":  "val.placeholder",
+		"sort.categories.1.rename_file": "val.placeholder",
+		"sort.categories.2.rename_dir":  "val.no_dotdot",
+		"sort.categories.2.rename_file": "val.no_slash",
+		"sort.categories.3.rename_dir":  "val.rel_path",
+		"sort.categories.4.rename_file": "val.max_len",
+	}
+	got := fields(t, s)
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: %q, erwartet %q", k, got[k], v)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("zu viele Fehler: %v", got)
+	}
+	for _, c := range DefaultCategories() {
+		if c.RenameDir != "" || c.RenameFile != "" {
+			t.Errorf("mitgelieferte Kategorie %s hat eine Benennung", c.Name)
+		}
 	}
 }

@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +19,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/fsutil"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/naming"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 )
 
@@ -156,19 +159,32 @@ func setModes(dir, fileMode, dirMode string) {
 // moveToTarget verschiebt den Inhalt des Arbeitsordners ins Ziel. Auf demselben Volume ist das
 // ein sofortiges Umbenennen, sonst wird kopiert. Vorhandenes wird nie überschrieben: Nummer anhängen.
 // r.mv zählt den Fortschritt mit (Anzeige „x von y verschoben“ in der Warteschlange).
+// Hat die Kategorie eine Benennung und ist ein TMDB-Titel gewählt, bekommen Ordner und Videos
+// vorher ihre neuen Namen (applyNaming); sonst bleibt alles beim Release-Namen.
 func (m *Manager) moveToTarget(ctx context.Context, j *store.Job, s config.Settings, r *run) error {
 	target := m.targetFor(j, s)
-	if err := os.MkdirAll(target, 0o775); err != nil {
+	srcDir, dstDir := j.WorkDir, target
+	np := m.applyNaming(j, s)
+	ownDir, existed := np != nil && np.dir != "", false
+	if ownDir {
+		d, err := fsutil.Join(target, np.dir)
+		if err != nil {
+			return withKind(KindMove, err)
+		}
+		_, serr := os.Stat(d)
+		srcDir, dstDir, existed = np.root, d, serr == nil
+	}
+	if err := os.MkdirAll(dstDir, 0o775); err != nil {
 		return withKind(KindMove, err)
 	}
-	entries, err := os.ReadDir(j.WorkDir)
+	entries, err := os.ReadDir(srcDir)
 	if err != nil {
 		return withKind(KindMove, err)
 	}
 	r.mv.done.Store(0)
 	r.mv.total.Store(treeSize(j.WorkDir))
 	defer r.mv.total.Store(0)
-	if !canRename(j.WorkDir, target) {
+	if !canRename(j.WorkDir, dstDir) {
 		m.note(j.ID, "info", i18n.R("jl.move_copy", "size", r.mv.total.Load()))
 	}
 	var moved []string
@@ -176,8 +192,8 @@ func (m *Manager) moveToTarget(ctx context.Context, j *store.Job, s config.Setti
 		if err := ctx.Err(); err != nil {
 			return context.Cause(ctx)
 		}
-		src := filepath.Join(j.WorkDir, e.Name())
-		dst := uniquePath(filepath.Join(target, e.Name()), e.IsDir())
+		src := filepath.Join(srcDir, e.Name())
+		dst := uniquePath(filepath.Join(dstDir, e.Name()), e.IsDir())
 		t0 := time.Now()
 		copied, err := moveAny(ctx, src, dst, &r.mv)
 		if err != nil {
@@ -193,17 +209,118 @@ func (m *Manager) moveToTarget(ctx context.Context, j *store.Job, s config.Setti
 	}
 	_ = os.RemoveAll(j.WorkDir)
 	md := metaOf(j)
-	md.Spread = len(moved) != 1
-	setMeta(j, md)
-	j.Target = target
-	if len(moved) == 1 {
-		j.Target = moved[0]
+	md.Named, md.NfoDir = np != nil, ""
+	if ownDir {
+		// Eigener, neu angelegter Ordner: neu einsortierbar wie ein Release-Ordner. Ein Ordner, den es
+		// schon gab oder der mit Unterordner (Staffel) für mehrere Downloads gedacht ist, gilt als geteilt.
+		md.Spread = existed || strings.Contains(np.dir, "/")
+		if np.nfoDir != np.dir {
+			md.NfoDir = filepath.Join(target, filepath.FromSlash(np.nfoDir))
+		}
+		j.Target = dstDir
+	} else {
+		md.Spread = len(moved) != 1
+		j.Target = target
+		if len(moved) == 1 {
+			j.Target = moved[0]
+		}
 	}
+	setMeta(j, md)
 	if err := m.st.SaveJob(ctx, j); err != nil {
 		return err
 	}
 	m.note(j.ID, "info", i18n.R("jl.moved", "path", j.Target))
 	return nil
+}
+
+// namePlan: was applyNaming im Arbeitsordner vorbereitet hat.
+type namePlan struct {
+	root   string // Ordner, dessen Inhalt verschoben wird (der Release-Ordner im Arbeitsordner)
+	dir    string // neuer Ordner unter dem Ziel der Kategorie, "" = Release-Ordner bleibt
+	nfoDir string // Teil von dir für tvshow.nfo und Poster
+}
+
+// namedVideo: Videodatei, die benannt wird. Samples bleiben, wie sie sind.
+func namedVideo(rel string) bool {
+	name := strings.ToLower(path.Base(rel))
+	ext := path.Ext(name)
+	if !videoExt[ext] || reSample.MatchString(strings.TrimSuffix(name, ext)) {
+		return false
+	}
+	for _, d := range strings.Split(strings.ToLower(path.Dir(rel)), "/") {
+		if d == "sample" || d == "samples" {
+			return false
+		}
+	}
+	return true
+}
+
+// applyNaming benennt die Videos (und ihre Untertitel) im Arbeitsordner nach der Vorlage der
+// Kategorie und sagt, in welchen Ordner der Download gehört. nil = keine Benennung: Kategorie ohne
+// Vorlage, kein gewählter TMDB-Titel oder ein Grund aus dem Paket naming (steht dann im Job-Protokoll).
+func (m *Manager) applyNaming(j *store.Job, s config.Settings) *namePlan {
+	c, ok := categoryOf(s, j.Category)
+	if !ok || !c.Named() {
+		return nil
+	}
+	cd, ok := tmdbInfo(j).Pick()
+	if !ok || !tmdbOn(s) {
+		m.note(j.ID, "info", i18n.R("jl.rename_no_title"))
+		return nil
+	}
+	// Üblich ist genau ein Release-Ordner im Arbeitsordner: Sein Inhalt kommt in den neuen Ordner.
+	root, rootName := j.WorkDir, ""
+	if es, err := os.ReadDir(j.WorkDir); err == nil && len(es) == 1 && es[0].IsDir() {
+		root, rootName = filepath.Join(j.WorkDir, es[0].Name()), es[0].Name()
+	}
+	var files []string
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			if rel, rerr := filepath.Rel(root, p); rerr == nil {
+				files = append(files, filepath.ToSlash(rel))
+			}
+		}
+		return nil
+	})
+	plan, err := naming.Build(naming.Input{
+		Dir: c.RenameDir, File: c.RenameFile, Release: j.Name, Root: rootName, Files: files, Video: namedVideo,
+		V: naming.Values{Title: cd.Title, Original: cd.Original, Year: cd.Year, TMDBID: cd.ID, Release: j.Name},
+	})
+	if err != nil {
+		var why naming.Reason
+		errors.As(err, &why)
+		switch {
+		case why.Kind == naming.Collision:
+			m.note(j.ID, "info", i18n.R("jl.rename_collision", "name", why.Name))
+		case why.Kind == naming.Mixed:
+			m.note(j.ID, "info", i18n.R("jl.rename_mixed", "placeholder", "{"+why.Placeholder+"}"))
+		case why.File != "":
+			m.note(j.ID, "info", i18n.R("jl.rename_missing", "placeholder", "{"+why.Placeholder+"}", "file", path.Base(why.File)))
+		default:
+			m.note(j.ID, "info", i18n.R("jl.rename_missing_dir", "placeholder", "{"+why.Placeholder+"}"))
+		}
+		m.debugf(j.ID, "Naming skipped: %v", err)
+		return nil
+	}
+	from := make([]string, 0, len(plan.Moves))
+	for f := range plan.Moves {
+		from = append(from, f)
+	}
+	sort.Strings(from)
+	for _, f := range from {
+		src := filepath.Join(root, filepath.FromSlash(f))
+		dst := uniquePath(filepath.Join(root, filepath.FromSlash(plan.Moves[f])), false)
+		if err := os.Rename(src, dst); err != nil {
+			m.debugf(j.ID, "Naming: %s stays, renaming failed: %v", src, err)
+			continue
+		}
+		m.debugf(j.ID, "Naming: %s is now %s", src, dst)
+		// Unterordner, die dadurch leer wurden (z. B. Subs/), fallen weg.
+		for d := filepath.Dir(src); d != root && os.Remove(d) == nil; d = filepath.Dir(d) {
+		}
+	}
+	m.note(j.ID, "info", i18n.R("jl.named", "title", cd.Title))
+	return &namePlan{root: root, dir: plan.Dir, nfoDir: plan.NfoDir}
 }
 
 func uniquePath(p string, dir bool) string {

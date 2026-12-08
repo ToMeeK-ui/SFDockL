@@ -28,6 +28,8 @@ type jobMeta struct {
 	Spread  bool       `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
 	Scene   *sceneHint `json:"scene,omitempty"`    // Prüfung gegen srrDB
 	Pick    bool       `json:"pick,omitempty"`     // angehalten nach dem Einlesen: Dateien wählen, dann fortsetzen
+	Named   bool       `json:"named,omitempty"`    // beim Einsortieren nach der Vorlage der Kategorie benannt
+	NfoDir  string     `json:"nfo_dir,omitempty"`  // Serienordner über dem Staffelordner: dorthin kommen tvshow.nfo und Poster
 }
 
 func metaOf(j *store.Job) jobMeta {
