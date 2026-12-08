@@ -227,7 +227,7 @@ Without naming, a download keeps its release name when it is sorted, e.g. `movie
 | `{original}` | original title, otherwise like `{title}` |
 | `{year}` | year |
 | `{tmdbid}` | number of the title at TMDB |
-| `{season}`, `{episode}` | season and episode, two digits. Taken from the file name of the video, otherwise from the folder above it, otherwise from the release name |
+| `{season}`, `{episode}` | season and episode, two digits. Taken from the file name of the video, otherwise from the folder above it, otherwise from the release name. Multi-episode files become `01-E02` (`S01E01-E02`) |
 | `{release}` | release name of the download |
 
 How SFDockL goes about it:
@@ -235,9 +235,9 @@ How SFDockL goes about it:
 1. **Only with a chosen TMDB title.** It never guesses.
 2. **Unsure title:** the download waits under [To review](#to-review) until you tap the right poster. If “To review” is set to “Never” or the category was set by hand, it does not wait and the release name stays.
 3. **No match, TMDB off or “None of these”:** the download is sorted with its release name, the log of the download says why.
-4. **All or nothing per download:** if a placeholder cannot be filled for a video (e.g. no episode number) or two videos would get the same name, the whole download keeps its release name.
+4. **All or nothing per download:** if a placeholder cannot be filled for a video (e.g. no episode number) or two videos would get the same name, the whole download keeps its release name. The same goes for a file that cannot be renamed: everything gets its old name back and the log shows a warning.
 5. **Which files:** videos get the new name, the extension stays. Subtitles with the same name follow (`film.de.forced.srt` becomes `Film (2024).de.forced.srt`). Samples and everything else go into the folder unchanged. With a folder name, videos and their subtitles sit directly in the new folder, even if they were in subfolders before.
-6. **Nothing is overwritten.** If the folder already exists (second episode of the same season), the download goes into it. If the file already exists, the new one is called e.g. `Film (2024) (2).mkv`.
+6. **Nothing is overwritten.** If the folder already exists (second episode of the same season), the download goes into it. If the file already exists (second version of a movie), the new one gets the resolution from the release name, e.g. `Film (2024) - 2160p.mkv`, so Jellyfin and Plex see it as a version of the same movie. Without a resolution in the name, or if that exists too, it is called e.g. `Film (2024) (2).mkv`.
 7. **Safe names:** characters that do not work in file names are replaced, “Mission: Impossible” becomes `Mission - Impossible`.
 
 In a folder shared by several downloads (season folder) the speedreport is called `<release name>.speedreport.txt`. `tvshow.nfo` and poster go into the series folder above it.

@@ -692,6 +692,7 @@ export default {
   "jl.rename_missing_dir": "Keine Benennung: {placeholder} lässt sich für den Ordnernamen nicht füllen – der Release-Name bleibt",
   "jl.rename_collision": "Keine Benennung: mehrere Videos bekämen den Namen {name} – der Release-Name bleibt",
   "jl.rename_mixed": "Keine Benennung: {placeholder} ist nicht für alle Videos gleich, der Ordnername wäre nicht eindeutig – der Release-Name bleibt",
+  "jl.rename_failed": "Keine Benennung: {file} ließ sich nicht umbenennen ({error}) – der Release-Name bleibt",
   "err.unknown_candidate": "Dieser TMDB-Titel gehört nicht zu diesem Download",
   "err.resort_gone": "Die Dateien liegen nicht mehr am bisherigen Ziel",
   "err.resort_multi": "Die Dateien liegen lose im Zielordner zwischen anderen – bitte von Hand verschieben",
