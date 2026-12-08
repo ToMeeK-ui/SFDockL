@@ -193,6 +193,8 @@ The categories are listed below the settings. The first matching category from t
 |---|---|
 | Name | shown in the queue and history |
 | Target | subfolder of the media folder or an absolute path. Empty = normal target folder |
+| Folder name | template for the folder below the target, see [Naming](#naming). Empty = the release name stays |
+| File name | template for the name of the video file, see [Naming](#naming). Empty = the file keeps its name |
 | Name contains | one word per line, one of them must be in the release name |
 | and also | and one of these lines as well |
 | but not | none of these lines |
@@ -207,7 +209,38 @@ The categories are listed below the settings. The first matching category from t
 
 Words match as whole words and ignore case. A line in slashes is a regular expression, e.g. `/\bS\d{1,2}E\d{1,3}\b/` for episodes. All filled fields must match, within a field one line is enough. A category without any rule is only chosen by hand (shown as “manual only”).
 
-**Preview** shows how the last 20 finished downloads would be sorted with the rules as they are right now, before you save.
+**Preview** shows how the last 20 finished downloads would be sorted with the rules as they are right now, before you save. If a TMDB title is chosen for a download, the target also shows the folder name from [Naming](#naming).
+
+### Naming
+
+Without naming, a download keeps its release name when it is sorted, e.g. `movies/Film.2024.German.1080p.BluRay.x264-GRP/film.2024.german.1080p-grp.mkv`. With the fields **Folder name** and **File name** of a category, folder and video file get the title from TMDB, the way Jellyfin, Kodi or Plex expect it. This needs the TMDB key.
+
+| Category | Folder name | File name | Result |
+|---|---|---|---|
+| Movies | `{title} ({year})` | `{title} ({year})` | `movies/Film (2024)/Film (2024).mkv` |
+| Series | `{title} ({year})/Season {season}` | `{title} - S{season}E{episode}` | `tvshows/Serie (2022)/Season 01/Serie - S01E05.mkv` |
+| Movies, with ID | `{title} ({year}) [tmdbid-{tmdbid}]` | `{title} ({year})` | `movies/Film (2024) [tmdbid-603]/Film (2024).mkv` |
+
+| Placeholder | Meaning |
+|---|---|
+| `{title}` | title at TMDB, in the language of the interface |
+| `{original}` | original title, otherwise like `{title}` |
+| `{year}` | year |
+| `{tmdbid}` | number of the title at TMDB |
+| `{season}`, `{episode}` | season and episode, two digits. Taken from the file name of the video, otherwise from the folder above it, otherwise from the release name |
+| `{release}` | release name of the download |
+
+How SFDockL goes about it:
+
+1. **Only with a chosen TMDB title.** It never guesses.
+2. **Unsure title:** the download waits under [To review](#to-review) until you tap the right poster. If “To review” is set to “Never” or the category was set by hand, it does not wait and the release name stays.
+3. **No match, TMDB off or “None of these”:** the download is sorted with its release name, the log of the download says why.
+4. **All or nothing per download:** if a placeholder cannot be filled for a video (e.g. no episode number) or two videos would get the same name, the whole download keeps its release name.
+5. **Which files:** videos get the new name, the extension stays. Subtitles with the same name follow (`film.de.forced.srt` becomes `Film (2024).de.forced.srt`). Samples and everything else go into the folder unchanged. With a folder name, videos and their subtitles sit directly in the new folder, even if they were in subfolders before.
+6. **Nothing is overwritten.** If the folder already exists (second episode of the same season), the download goes into it. If the file already exists, the new one is called e.g. `Film (2024) (2).mkv`.
+7. **Safe names:** characters that do not work in file names are replaced, “Mission: Impossible” becomes `Mission - Impossible`.
+
+In a folder shared by several downloads (season folder) the speedreport is called `<release name>.speedreport.txt`. `tvshow.nfo` and poster go into the series folder above it.
 
 ### xREL and TMDB
 
@@ -234,6 +267,7 @@ A waiting download stays in the queue with the status “To review”. Its files
 
 In the history, the category list next to a finished download moves its files to another category right away, also in the details under **Re-sort**.
 If the new target is on another drive, the files are copied: SFDockL asks first and shows the size. Copying runs in the background, you can close the window.
+A folder with [naming](#naming) moves with its current name, it is not named again. From a folder shared by several downloads (season folder), move the files by hand.
 
 After sorting by hand, SFDockL offers **Use as rule**: downloads from this uploader then always go into this category (field “Learned uploaders”).
 

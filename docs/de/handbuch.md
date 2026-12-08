@@ -195,6 +195,8 @@ Die Kategorien stehen unter den Einstellungen. Die erste passende Kategorie von 
 |---|---|
 | Name | erscheint in Warteschlange und Verlauf |
 | Ziel | Unterordner des Medienordners oder ein absoluter Pfad. Leer = normaler Zielordner |
+| Ordnername | Vorlage für den Ordner unter dem Ziel, siehe [Benennung](#benennung). Leer = Release-Name bleibt |
+| Dateiname | Vorlage für den Namen der Videodatei, siehe [Benennung](#benennung). Leer = Datei behält ihren Namen |
 | Name enthält | ein Wort je Zeile, eines davon muss im Release-Namen stehen |
 | und auch | zusätzlich eine dieser Zeilen |
 | aber nicht | keine dieser Zeilen |
@@ -209,7 +211,38 @@ Die Kategorien stehen unter den Einstellungen. Die erste passende Kategorie von 
 
 Wörter passen als ganze Wörter, Groß- und Kleinschreibung ist egal. Eine Zeile zwischen Schrägstrichen ist ein regulärer Ausdruck, z. B. `/\bS\d{1,2}E\d{1,3}\b/` für Folgen. Gefüllte Felder müssen alle passen, innerhalb eines Feldes reicht eine Zeile. Eine Kategorie ohne Regel wird nur von Hand gewählt (Anzeige „nur von Hand“).
 
-**Vorschau** zeigt, wie die letzten 20 fertigen Downloads mit den Regeln einsortiert würden, so wie sie gerade eingetragen sind, noch vor dem Speichern.
+**Vorschau** zeigt, wie die letzten 20 fertigen Downloads mit den Regeln einsortiert würden, so wie sie gerade eingetragen sind, noch vor dem Speichern. Ist bei einem Download ein TMDB-Titel gewählt, steht unter Ziel auch der Ordnername aus der [Benennung](#benennung).
+
+### Benennung
+
+Ohne Benennung behält ein Download beim Einsortieren seinen Release-Namen, z. B. `movies/Film.2024.German.1080p.BluRay.x264-GRP/film.2024.german.1080p-grp.mkv`. Mit den Feldern **Ordnername** und **Dateiname** einer Kategorie bekommen Ordner und Videodatei den Titel von TMDB, so wie Jellyfin, Kodi oder Plex ihn erwarten. Dafür braucht es den TMDB-Key.
+
+| Kategorie | Ordnername | Dateiname | Ergebnis |
+|---|---|---|---|
+| Movies | `{title} ({year})` | `{title} ({year})` | `movies/Film (2024)/Film (2024).mkv` |
+| Serien | `{title} ({year})/Season {season}` | `{title} - S{season}E{episode}` | `tvshows/Serie (2022)/Season 01/Serie - S01E05.mkv` |
+| Movies, mit ID | `{title} ({year}) [tmdbid-{tmdbid}]` | `{title} ({year})` | `movies/Film (2024) [tmdbid-603]/Film (2024).mkv` |
+
+| Platzhalter | Bedeutung |
+|---|---|
+| `{title}` | Titel bei TMDB, in der Sprache der Oberfläche |
+| `{original}` | Originaltitel, sonst wie `{title}` |
+| `{year}` | Jahr |
+| `{tmdbid}` | Nummer des Titels bei TMDB |
+| `{season}`, `{episode}` | Staffel und Folge, zweistellig. Sie stehen im Dateinamen des Videos, sonst im Ordner darüber, sonst im Release-Namen |
+| `{release}` | Release-Name des Downloads |
+
+So geht SFDockL dabei vor:
+
+1. **Nur mit gewähltem TMDB-Titel.** Geraten wird nie.
+2. **Unsicherer Titel:** Der Download wartet unter [Zu prüfen](#zu-prüfen), bis du das richtige Poster antippst. Steht „Zu prüfen“ auf „Nie“ oder ist die Kategorie von Hand gesetzt, wird nicht gewartet und der Release-Name bleibt.
+3. **Kein Treffer, TMDB aus oder „Keiner davon“:** Der Download wird mit seinem Release-Namen einsortiert, im Protokoll des Downloads steht der Grund.
+4. **Alles oder nichts je Download:** Lässt sich ein Platzhalter für ein Video nicht füllen (z. B. keine Folgennummer) oder bekämen zwei Videos denselben Namen, bleibt der ganze Download beim Release-Namen.
+5. **Welche Dateien:** Videos bekommen den neuen Namen, die Endung bleibt. Untertitel mit gleichem Namen ziehen mit (`film.de.forced.srt` wird `Film (2024).de.forced.srt`). Samples und alles andere kommen unverändert mit in den Ordner. Mit Ordnername liegen Videos und ihre Untertitel direkt im neuen Ordner, auch wenn sie vorher in Unterordnern lagen.
+6. **Nichts wird überschrieben.** Gibt es den Ordner schon (zweite Folge derselben Staffel), wird hineinsortiert. Gibt es die Datei schon, heißt die neue z. B. `Film (2024) (2).mkv`.
+7. **Sichere Namen:** Zeichen, die in Dateinamen nicht gehen, werden ersetzt, aus „Mission: Impossible“ wird `Mission - Impossible`.
+
+In einem Ordner, den sich mehrere Downloads teilen (Staffelordner), heißt der Speedreport `<Release-Name>.speedreport.txt`. `tvshow.nfo` und Poster liegen im Serienordner darüber.
 
 ### xREL und TMDB
 
@@ -236,6 +269,7 @@ Ein wartender Download bleibt mit dem Status „Zu prüfen“ in der Warteschlan
 
 Im Verlauf verschiebt die Kategorie-Auswahl neben einem fertigen Download dessen Dateien sofort in eine andere Kategorie, ebenso in den Details unter **Neu einsortieren**.
 Liegt das neue Ziel auf einem anderen Laufwerk, werden die Dateien kopiert: SFDockL fragt vorher und nennt die Größe. Das Kopieren läuft im Hintergrund, du kannst das Fenster schließen.
+Ein Ordner mit [Benennung](#benennung) wandert dabei mit seinem jetzigen Namen, neu benannt wird nicht. Aus einem Ordner, den sich mehrere Downloads teilen (Staffelordner), verschiebst du die Dateien von Hand.
 
 Nach dem Einsortieren von Hand bietet SFDockL **Regel übernehmen** an: Downloads dieses Uploaders landen dann immer in dieser Kategorie (Feld „Gelernte Uploader“).
 

@@ -32,6 +32,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 - **Extracts** RAR (multi-part and RAR5 too), ZIP and 7z, nested as well, with archive passwords
 - **Cleans up** SFV, NFO, samples and unwanted files, sets permissions
 - **Sorts** into your categories (movies, series, documentaries …) by rules, with details from **xREL** (scene and P2P) and **TMDB** (found via IMDb, NFO or name)
+- **Names** folder and video file after the TMDB title if you want, with your own template per category (`Film (2024)/Film (2024).mkv`, `Serie (2022)/Season 01/Serie - S01E05.mkv`)
 - Language **flags**, a **movie/series** mark you can switch with one click, **Plex check** whether you already have it
 - Unsure cases wait under **“To review”**; any download can be **re-sorted** later, moving runs in the background with progress
 

@@ -44,6 +44,8 @@ func fakeTMDB(t *testing.T, search string) (*httptest.Server, *[]string, *atomic
 			_, _ = w.Write([]byte(search))
 		case "/search/tv":
 			_, _ = w.Write([]byte(`{"results":[]}`))
+		case "/tv/7":
+			_, _ = w.Write([]byte(`{"id":7,"name":"Serie","first_air_date":"2022-01-02","overview":"Handlung","poster_path":"/p.jpg","backdrop_path":"/b.jpg"}`))
 		case "/movie/7":
 			_, _ = w.Write([]byte(`{"id":7,"title":"Test-Film","release_date":"2026-01-02","overview":"Handlung","poster_path":"/p.jpg","backdrop_path":"/b.jpg"}`))
 		default:
