@@ -279,6 +279,8 @@ These paths do not work with an API key:
 | `POST /create` | build an SFDL: connection plus `{description, uploader, encrypt, password, exclude, packages}`; with `"queue": true` it is also added to the queue |
 | `POST /auth/password` | change your own password |
 | `GET /system/log` | last lines of the log file (`?lines=300`), with `?download=1` the whole file |
+| `GET /system/work` | checks the work folder: `{path, entries[{name, bytes, files, modified, job_id, job_name, state, removable}], bytes, removable, removable_bytes, clean_days}`; `state` is `active`, `failed`, `canceled`, `done` or `orphan` |
+| `POST /system/work/clean` | deletes folders in the work folder: `{"names": [...]}`, without names all removable ones (never running, waiting, paused, “To review” or failed jobs); response `{removed, freed, report}` |
 | `GET /system/mqtt`, `GET /system/telegram` | `{enabled, connected, error}`, for Telegram also `bot` |
 
 ## Without signing in

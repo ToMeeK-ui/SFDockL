@@ -186,12 +186,13 @@ func setLevel(l *slog.LevelVar, s string) {
 	}
 }
 
-// maintenance räumt stündlich alte Sitzungen und den Verlauf auf.
+// maintenance räumt stündlich alte Sitzungen, den Verlauf und den Arbeitsordner auf.
 func maintenance(ctx context.Context, st *store.Store, m *jobs.Manager, log *slog.Logger) {
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
 		_ = st.PruneSessions(ctx)
+		m.WorkCheck(ctx)
 		if days := m.Settings().Maintenance.HistoryDays; days > 0 {
 			if n, err := st.PruneHistory(ctx, time.Now().AddDate(0, 0, -days)); err == nil && n > 0 {
 				log.Info("Old history removed", "count", n)

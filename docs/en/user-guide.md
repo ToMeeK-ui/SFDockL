@@ -532,6 +532,7 @@ All settings are changed in the interface and take effect immediately, no restar
 | Processed SFDL | Move to a subfolder | or delete |
 | Subfolders | done / failed if set up in English, otherwise erledigt / fehler | If only the folders with the other names exist, SFDockL keeps using those. |
 | Work folder | `/downloads/.sfdockl` | unfinished downloads. Best on the same volume as the target, then moving is an instant rename. |
+| Clean up leftovers after (advanced) | 7 days | SFDockL checks the work folder at start and hourly. Folders with no job, or from canceled and finished jobs, are deleted automatically after this many days without a change, never with 0. Failed, running, waiting, paused and “To review” jobs always stay, and so does anything not named `<number>-<name>`. Below the fields, the “Work folder check” card shows what is in there; **Clean up** (or the trash can per folder) deletes it right away. |
 | Target for finished downloads | `/downloads` | every download gets its own folder here |
 | Copy the SFDL to the target | off | puts the SFDL file next to the finished files. It contains the server access data. |
 
