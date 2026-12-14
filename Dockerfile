@@ -26,6 +26,7 @@ RUN set -eu; \
       done
 
 # /bin/sh zeigt auf busybox aus dem Debug-Image, damit sich in Dockhand & Co. eine Shell öffnen lässt.
+# Der Link ist hier noch ohne Ziel; COPY nimmt deshalb das ganze Verzeichnis (eine einzelne Datei würde aufgelöst und scheitern).
 RUN mkdir -p /out/bin && ln -s /busybox/sh /out/bin/sh
 
 # --- Laufzeit ---
@@ -37,7 +38,7 @@ ARG REVISION=""
 LABEL org.opencontainers.image.title="SFDockL"       org.opencontainers.image.description="SFDL-Loader für Docker mit Web-Oberfläche"       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}"
 COPY --from=build /out/sfdockl /sfdockl
 COPY --from=build /out/licenses /usr/share/licenses/sfdockl
-COPY --from=build /out/bin/sh /bin/sh
+COPY --from=build /out/bin/ /bin/
 ENV SFDOCKL_LISTEN=:3001 SFDOCKL_CONFIG=/config
 EXPOSE 3001
 VOLUME ["/config"]
