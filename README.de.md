@@ -64,7 +64,7 @@ Du legst eine SFDL-Datei ab, SFDockL lädt die Dateien vom FTP-Server, prüft si
 ### Betrieb
 - Ein Container, eine Datei als Datenbank (SQLite), wird beim Start automatisch auf den neuen Stand gebracht
 - Fertiges Image für **amd64 und arm64**: `ghcr.io/<owner>/sfdockl`
-- Läuft ohne root, mit schreibgeschütztem Dateisystem, ohne Shell (distroless), mit eingebautem Healthcheck
+- Läuft ohne root, mit schreibgeschütztem Dateisystem, auf schlanker distroless-Basis mit kleiner Shell (busybox) zur Fehlersuche, mit eingebautem Healthcheck
 
 ## Schnellstart
 

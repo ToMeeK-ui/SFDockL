@@ -316,7 +316,7 @@ To restore: stop the container, replace the folder, start it.
 
 ## Building it yourself
 
-The Dockerfile is in the root of the repository. It builds in a Go container, the final image is based on `distroless/static` (no shell, no package manager). On the host you only need Docker, no Go.
+The Dockerfile is in the root of the repository. It builds in a Go container, the final image is based on `distroless/static` (debug variant with busybox: a small shell for troubleshooting, no package manager). On the host you only need Docker, no Go.
 
 ```bash
 git clone https://github.com/<owner>/SFDockL.git

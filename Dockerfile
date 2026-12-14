@@ -25,14 +25,19 @@ RUN set -eu; \
         find "$dir" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' -o -iname 'NOTICE*' \) -exec cp {} "/out/licenses/$mod/" \; ; \
       done
 
+# /bin/sh zeigt auf busybox aus dem Debug-Image, damit sich in Dockhand & Co. eine Shell öffnen lässt.
+RUN mkdir -p /out/bin && ln -s /busybox/sh /out/bin/sh
+
 # --- Laufzeit ---
-FROM gcr.io/distroless/static-debian13:nonroot
+# Debug-Variante von distroless/static: gleiche Basis plus busybox (Shell, ls, id, touch …), läuft weiter ohne root.
+FROM gcr.io/distroless/static-debian13:debug-nonroot
 # Version wie in der Datei VERSION (0.1.0, 0.1.1 …), Revision = Git-Commit des Quellstands
 ARG VERSION=dev
 ARG REVISION=""
 LABEL org.opencontainers.image.title="SFDockL"       org.opencontainers.image.description="SFDL-Loader für Docker mit Web-Oberfläche"       org.opencontainers.image.version="${VERSION}" org.opencontainers.image.revision="${REVISION}"
 COPY --from=build /out/sfdockl /sfdockl
 COPY --from=build /out/licenses /usr/share/licenses/sfdockl
+COPY --from=build /out/bin/sh /bin/sh
 ENV SFDOCKL_LISTEN=:3001 SFDOCKL_CONFIG=/config
 EXPOSE 3001
 VOLUME ["/config"]

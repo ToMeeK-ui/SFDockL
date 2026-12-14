@@ -45,9 +45,24 @@ export function mount(el, h) {
   bars(el);
 }
 
+/** setBar setzt einen Balken (das <i> darin) auf pct Prozent und macht den Rahmen für Screenreader zum Fortschrittsbalken. */
+export function setBar(i, pct) {
+  const p = Math.max(0, Math.min(100, Number.isFinite(pct) ? pct : 0));
+  i.style.width = p + "%";
+  const bar = i.parentElement;
+  if (!bar) return;
+  if (bar.getAttribute("role") !== "progressbar") {
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-label", t("job.progress"));
+  }
+  bar.setAttribute("aria-valuenow", String(Math.round(p)));
+}
+
 /** bars setzt die Breite der Fortschrittsbalken (kein style-Attribut wegen CSP). */
 export function bars(root) {
-  for (const i of root.querySelectorAll("[data-p]")) i.style.width = Math.max(0, Math.min(100, +i.dataset.p)) + "%";
+  for (const i of root.querySelectorAll("[data-p]")) setBar(i, +i.dataset.p);
   for (const i of root.querySelectorAll("[data-h]")) i.style.height = Math.max(0, Math.min(100, +i.dataset.h)) + "%";
 }
 
@@ -158,25 +173,45 @@ export function fail(e) {
   toast(e?.message || String(e), "bad", 6000);
 }
 
+/** trapModal: hält Tab im Fenster, Esc schließt nur dieses Fenster (nicht das Detailfenster dahinter) und der Fokus
+ *  geht beim Schließen zurück. Gibt die Aufräum-Funktion zurück, die beim Schließen aufzurufen ist. */
+export function trapModal(m, close) {
+  const opener = document.activeElement;
+  const items = () => [...m.querySelectorAll('button:not([disabled]), input:not([disabled]), select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter((el) => el.offsetParent !== null);
+  const key = (e) => {
+    if (!m.isConnected) return;
+    if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+    if (e.key !== "Tab") return;
+    const l = items();
+    if (!l.length) return;
+    const first = l[0], last = l[l.length - 1], at = document.activeElement;
+    if (!m.contains(at)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener("keydown", key, true);
+  return () => { document.removeEventListener("keydown", key, true); if (opener?.isConnected) opener.focus(); };
+}
+
 /** ask zeigt eine Rückfrage. Optional mit Kontrollkästchen; Ergebnis {ok, checked}.
  *  cancel ist der Text des Knopfs, der nichts tut. Bei danger liegt der Fokus darauf. */
 export function ask({ title, text = "", ok = t("common.ok"), cancel = t("common.back"), danger = false, check = "" }) {
   return new Promise((resolve) => {
     const m = document.createElement("div");
     m.className = "modal";
-    m.innerHTML = str(html`<div class="card glass" role="dialog" aria-modal="true">
-      <h1>${title}</h1>${text ? html`<p>${text}</p>` : ""}
+    m.innerHTML = str(html`<div class="card glass" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+      <h1 id="ask-title">${title}</h1>${text ? html`<p>${text}</p>` : ""}
       ${check ? html`<label class="row"><input type="checkbox" id="ask-check"> ${check}</label>` : ""}
       <div class="actions"><button data-v="0">${cancel}</button><button data-v="1" class="${danger ? "danger" : "primary"}">${ok}</button></div>
     </div>`);
-    const done = (v) => { m.remove(); document.removeEventListener("keydown", key); resolve({ ok: v, checked: !!m.querySelector("#ask-check")?.checked }); };
-    const key = (e) => { if (e.key === "Escape") done(false); };
+    const checked = () => !!m.querySelector("#ask-check")?.checked;
+    const done = (v) => { const c = checked(); release(); m.remove(); resolve({ ok: v, checked: c }); };
+    const release = trapModal(m, () => done(false));
     m.addEventListener("click", (e) => {
       if (e.target === m) return done(false);
       const b = e.target.closest("button[data-v]");
       if (b) done(b.dataset.v === "1");
     });
-    document.addEventListener("keydown", key);
     document.body.append(m);
     m.querySelector(danger ? 'button[data-v="0"]' : "button.primary")?.focus();
   });

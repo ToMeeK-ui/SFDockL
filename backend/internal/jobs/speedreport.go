@@ -125,6 +125,39 @@ func (m *Manager) Speedreport(j *store.Job) string {
 	return out
 }
 
+// reportPath: wo der Bericht eines Jobs liegt (ohne Zähler bei Namensgleichheit).
+func reportPath(j *store.Job, isDir bool) string {
+	if !isDir {
+		return j.Target + ".speedreport.txt"
+	}
+	if md := metaOf(j); md.Named && md.Spread {
+		// Benannter Ordner, den sich mehrere Downloads teilen (Staffel): der Release-Name hält die Berichte auseinander.
+		return filepath.Join(j.Target, fsutil.SafeRel(strings.ReplaceAll(j.Name, "/", "_"))+".speedreport.txt")
+	}
+	return filepath.Join(j.Target, "speedreport.txt")
+}
+
+// rewriteSpeedreport ersetzt eine schon geschriebene speedreport.txt durch den aktuellen Bericht, etwa nach einem
+// nachgetragenen Uploader. Nur die vorhandene Datei am erwarteten Ort, es entsteht nichts Neues.
+func (m *Manager) rewriteSpeedreport(j *store.Job) {
+	if j.Status != store.StatusDone || j.Target == "" || !m.Settings().Speedreport.WriteFile {
+		return
+	}
+	st, err := os.Stat(j.Target)
+	if err != nil {
+		return
+	}
+	p := reportPath(j, st.IsDir())
+	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	if err := os.WriteFile(p, []byte(m.Speedreport(j)+"\n"), 0o664); err != nil {
+		m.note(j.ID, "warn", i18n.R("jl.report_unwritable", "error", err))
+		return
+	}
+	m.note(j.ID, "info", i18n.R("jl.report_rewritten", "file", filepath.Base(p)))
+}
+
 // writeSpeedreport schreibt nach dem Verschieben die Kurzfassung ins Job-Log und legt den
 // Bericht zu den geladenen Dateien: speedreport.txt im Download-Ordner, bei einer einzelnen
 // Datei <datei>.speedreport.txt daneben. Vorhandenes wird nie überschrieben.
@@ -140,14 +173,7 @@ func (m *Manager) writeSpeedreport(j *store.Job, s config.Settings) {
 		m.debugf(j.ID, "speedreport.txt not written: %v", err)
 		return
 	}
-	p := filepath.Join(j.Target, "speedreport.txt")
-	if md := metaOf(j); st.IsDir() && md.Named && md.Spread {
-		// Benannter Ordner, den sich mehrere Downloads teilen (Staffel): der Release-Name hält die Berichte auseinander.
-		p = filepath.Join(j.Target, fsutil.SafeRel(strings.ReplaceAll(j.Name, "/", "_"))+".speedreport.txt")
-	}
-	if !st.IsDir() {
-		p = j.Target + ".speedreport.txt"
-	}
+	p := reportPath(j, st.IsDir())
 	var f *os.File
 	for range 20 {
 		f, err = os.OpenFile(p, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o664)

@@ -314,7 +314,7 @@ Zurückspielen: Container anhalten, Ordner ersetzen, starten.
 
 ## Selbst bauen
 
-Das Dockerfile liegt in der Wurzel des Repos. Gebaut wird in einem Go-Container, das fertige Image basiert auf `distroless/static` (keine Shell, kein Paketmanager). Auf dem Host brauchst du dafür nur Docker, kein Go.
+Das Dockerfile liegt in der Wurzel des Repos. Gebaut wird in einem Go-Container, das fertige Image basiert auf `distroless/static` (Debug-Variante mit busybox: eine kleine Shell zur Fehlersuche, kein Paketmanager). Auf dem Host brauchst du dafür nur Docker, kein Go.
 
 ```bash
 git clone https://github.com/<owner>/SFDockL.git
