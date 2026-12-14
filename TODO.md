@@ -36,6 +36,7 @@ Wie Kodis RAR-Add-on, aber im Browser: Video ansehen, ohne zu entpacken.
 2. **Touch-Flächen am Handy:** Abmelden nicht direkt neben „SFDL hinzufügen“. Kategorie-Pille (21 px) mindestens 24 px, Aufklapp-Pfeil (30 px) und Symbolknöpfe (38 px) Richtung 44 px.
 3. **Detailfenster bei „Zu prüfen“:** nur ein Hauptknopf (Einsortieren), Kategorie als Auswahl wie auf der Karte statt Freitext, Knopfleiste bleibt beim Scrollen stehen, Balken in Statusfarbe statt immer Orange (`.sheet .bar`).
 4. **Lern-Hinweis** („Uploader → Kategorie merken?“) bleibt stehen, bis man ihn wegklickt (verschwindet jetzt nach 15 s). Dazu: „1 errors“ (Plural) im Verlauf, „1 conn.“ ausschreiben.
+5. **Uploader im Speedreport nachtragen:** Fehlt der Uploader in der SFDL (oder ist er falsch), steht im Bericht nur der Ersatztext. Im Detailfenster beim Speedreport ein Feld „Uploader“ (vorbelegt mit `j.Uploader`), Speichern ändert den Job und baut den Bericht neu (Textfeld, Kopieren, Download). Offen: vorhandene `speedreport.txt` neu schreiben (bisher wird nie überschrieben), Lern-Regel „Uploader → Kategorie“ danach anbieten, auch per Verlauf erreichbar.
 
 ### Später / nur bei Bedarf
 
