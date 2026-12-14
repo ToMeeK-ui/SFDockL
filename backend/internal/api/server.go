@@ -123,6 +123,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("DELETE /api/v1/apikeys/{id}", s.require(ctl, s.userOnly(s.deleteKey)))
 
 	mux.HandleFunc("GET /api/v1/system/log", s.require(ctl, s.userOnly(s.systemLog)))
+	mux.HandleFunc("GET /api/v1/system/work", s.require(ctl, s.userOnly(s.workScan)))
+	mux.HandleFunc("POST /api/v1/system/work/clean", s.require(ctl, s.userOnly(s.workClean)))
 	mux.HandleFunc("GET /api/v1/system/mqtt", s.require(ctl, s.userOnly(s.systemMQTT)))
 	mux.HandleFunc("GET /api/v1/system/telegram", s.require(ctl, s.userOnly(s.systemTelegram)))
 

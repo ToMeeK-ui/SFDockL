@@ -534,6 +534,7 @@ Alle Einstellungen werden in der Oberfläche geändert und sofort übernommen, e
 | Eingelesene SFDL | In einen Unterordner verschieben | oder löschen |
 | Unterordner | erledigt / fehler (bei Einrichtung auf Englisch: done / failed) | Gibt es nur die Ordner mit den anderen Namen, nimmt SFDockL weiter diese. |
 | Arbeitsordner | `/downloads/.sfdockl` | unfertige Downloads. Am besten auf demselben Laufwerk wie das Ziel, dann ist das Verschieben ein sofortiges Umbenennen. |
+| Verwaistes nach … aufräumen (erweitert) | 7 Tage | SFDockL prüft den Arbeitsordner beim Start und stündlich. Ordner ohne Auftrag oder von abgebrochenen und fertigen Aufträgen löscht es nach so vielen Tagen ohne Änderung von selbst, bei 0 nie. Fehlgeschlagene, laufende, wartende, angehaltene und „Zu prüfen“ bleiben immer liegen, ebenso alles, was nicht wie `<Nummer>-<Name>` heißt. Unter den Feldern zeigt die Karte „Arbeitsordner prüfen“, was darin liegt, mit **Aufräumen** (oder dem Papierkorb je Ordner) löschst du es sofort. |
 | Ziel für fertige Downloads | `/downloads` | jeder Download bekommt hier einen eigenen Ordner |
 | SFDL-Kopie ins Ziel | aus | legt die SFDL-Datei zu den fertigen Dateien. Sie enthält die Zugangsdaten zum Server. |
 

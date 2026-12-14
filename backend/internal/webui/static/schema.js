@@ -38,6 +38,7 @@ const FORM = [
       { key: "watch_done", type: "select", options: ["move", "delete"], when: "watch_enabled", adv: true },
       { key: "watch_dirs", type: "select", options: ["de", "en"], when: "watch_enabled", adv: true },
       { key: "work", type: "path" },
+      { key: "work_clean_days", type: "number", min: 0, max: 3650, unit: "d", adv: true },
       { key: "target", type: "path" },
       { key: "sfdl_copy", type: "bool", adv: true },
     ],

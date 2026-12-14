@@ -108,14 +108,15 @@ type General struct {
 }
 
 type Paths struct {
-	Watch         string `json:"watch"`          // überwachter Eingangsordner
-	WatchEnabled  bool   `json:"watch_enabled"`  // Ordner überwachen
-	WatchInterval int    `json:"watch_interval"` // Sekunden zwischen zwei Durchläufen
-	WatchDone     string `json:"watch_done"`     // was mit eingelesenen SFDL passiert: delete, move
-	WatchDirs     string `json:"watch_dirs"`     // Namen der Unterordner: de = erledigt/fehler, en = done/failed
-	Work          string `json:"work"`           // Arbeitsordner für unfertige Downloads
-	Target        string `json:"target"`         // Standard-Ziel für fertige Downloads
-	SFDLCopy      bool   `json:"sfdl_copy"`      // Kopie der SFDL zu den fertigen Dateien legen
+	Watch         string `json:"watch"`           // überwachter Eingangsordner
+	WatchEnabled  bool   `json:"watch_enabled"`   // Ordner überwachen
+	WatchInterval int    `json:"watch_interval"`  // Sekunden zwischen zwei Durchläufen
+	WatchDone     string `json:"watch_done"`      // was mit eingelesenen SFDL passiert: delete, move
+	WatchDirs     string `json:"watch_dirs"`      // Namen der Unterordner: de = erledigt/fehler, en = done/failed
+	Work          string `json:"work"`            // Arbeitsordner für unfertige Downloads
+	Target        string `json:"target"`          // Standard-Ziel für fertige Downloads
+	SFDLCopy      bool   `json:"sfdl_copy"`       // Kopie der SFDL zu den fertigen Dateien legen
+	WorkCleanDays int    `json:"work_clean_days"` // Verwaiste Ordner im Arbeitsordner nach so vielen Tagen löschen, 0 = nie
 }
 
 type Downloads struct {
@@ -296,7 +297,7 @@ const oldBlocklist = "*.exe\n*.scr\n*.bat\n*.cmd\n*.lnk\n*.vbs"
 func Defaults() Settings {
 	return Settings{
 		General: General{Language: "auto", Theme: "auto", Units: "decimal", Notify: true},
-		Paths:   Paths{Watch: "/sfdl", WatchEnabled: true, WatchInterval: 10, WatchDone: "move", WatchDirs: i18n.DE, Work: "/downloads/.sfdockl", Target: "/downloads"},
+		Paths:   Paths{Watch: "/sfdl", WatchEnabled: true, WatchInterval: 10, WatchDone: "move", WatchDirs: i18n.DE, Work: "/downloads/.sfdockl", Target: "/downloads", WorkCleanDays: 7},
 		Downloads: Downloads{MaxJobs: 2, MaxConnTotal: 6, MaxConnPerJob: 3, RespectSFDL: true,
 			Existing: "resume", DuplicateSFDL: "skip", AlreadyLoaded: "warn", SpaceCheck: true, MinFreeMB: 1024},
 		Verify: Verify{Enabled: true, Retries: 2, SrrDB: true, SrrDBRestore: true},
@@ -362,6 +363,7 @@ func (s *Settings) Validate() error {
 		}
 	}
 	rng("paths.watch_interval", s.Paths.WatchInterval, 2, 3600)
+	rng("paths.work_clean_days", s.Paths.WorkCleanDays, 0, 3650)
 	oneOf("paths.watch_done", s.Paths.WatchDone, "delete", "move")
 	oneOf("paths.watch_dirs", s.Paths.WatchDirs, i18n.DE, i18n.EN)
 	d := s.Downloads

@@ -279,6 +279,8 @@ Diese Pfade gehen nicht mit einem API-Key:
 | `POST /create` | SFDL bauen: Verbindung plus `{description, uploader, encrypt, password, exclude, packages}`; mit `"queue": true` kommt sie auch in die Warteschlange |
 | `POST /auth/password` | eigenes Kennwort ändern |
 | `GET /system/log` | letzte Zeilen der Protokolldatei (`?lines=300`), mit `?download=1` die ganze Datei |
+| `GET /system/work` | prüft den Arbeitsordner: `{path, entries[{name, bytes, files, modified, job_id, job_name, state, removable}], bytes, removable, removable_bytes, clean_days}`; `state` ist `active`, `failed`, `canceled`, `done` oder `orphan` |
+| `POST /system/work/clean` | löscht Ordner im Arbeitsordner: `{"names": [...]}`, ohne Namen alle entfernbaren (nie laufende, wartende, angehaltene, „Zu prüfen“ oder fehlgeschlagene); Antwort `{removed, freed, report}` |
 | `GET /system/mqtt`, `GET /system/telegram` | `{enabled, connected, error}`, bei Telegram auch `bot` |
 
 ## Ohne Anmeldung

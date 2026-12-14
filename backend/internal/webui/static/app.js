@@ -1521,6 +1521,7 @@ function settingsPanel(panel, sec) {
     <div class="savebar glass" id="sb" hidden><span class="grow">${t("set.unsaved")}</span>
       <button type="button" id="s-reset">${t("set.discard")}</button><button class="primary" type="submit">${icon("check")} ${t("common.save")}</button></div>
     </form>${sec.key === "log" ? html`<div class="logfile" id="logf"></div>` : ""}
+    ${sec.key === "paths" ? html`<section class="workdir" id="wd"></section>` : ""}
     ${sec.key === "general" ? html`<section class="backup"><h4>${t("bk.title")}</h4><p class="hint">${t("bk.text")}</p>
       <div class="bk-row"><a class="btn" href="/api/v1/settings/export" download>${icon("download")} ${t("bk.export")}</a>
       <button type="button" id="bk-btn">${icon("upload")} ${t("bk.import")}</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div></section>` : ""}`);
@@ -1539,6 +1540,7 @@ function settingsPanel(panel, sec) {
   $("#s-reset", panel).onclick = () => settingsPanel(panel, sec);
   const cats = sec.key === "sort" ? categoryEditor($("#cats", form), form, panel, sec.parts[0]) : null;
   if (sec.key === "log") logPanel($("#logf", panel));
+  if (sec.key === "paths") workPanel($("#wd", panel));
   if (sec.key === "notify") { mqttStatus($("#mq-st", panel)); tgStatus($("#tg-st", panel)); }
   // Alle Einstellungen mit den Werten dieser Seite (zum Speichern und für die Test-Knöpfe).
   const collect = () => {
@@ -1823,6 +1825,43 @@ function accountPanel(panel) {
       f.reset();
     } catch (err) { fail(err); }
   };
+}
+
+// Arbeitsordner (unter den Feldern von Einstellungen → Ordner): was darin liegt, wozu es gehört und was weg darf.
+// Aufgeräumt wird nur Verwaistes und Abgebrochenes; laufende, wartende, fehlgeschlagene und „Zu prüfen“ bleiben liegen.
+async function workPanel(box, rep) {
+  try {
+    rep = rep || await api("GET", "/system/work");
+  } catch (e) {
+    return mount(box, html`<h4>${t("wd.title")}</h4><p class="hint">${e.message || t("wd.unreadable")}</p>`);
+  }
+  const list = rep.entries || [];
+  mount(box, html`<h4>${t("wd.title")}</h4>
+    <p class="hint">${t("wd.text")}</p>
+    <p class="hint mono">${rep.path || ""}</p>
+    <div class="toolbar"><span class="grow">${list.length
+      ? t("wd.summary", { n: list.length, size: bytes(rep.bytes), removable: rep.removable, rsize: bytes(rep.removable_bytes) })
+      : t("wd.empty")}</span>
+      <button type="button" id="wd-r">${icon("retry")} ${t("wd.recheck")}</button>
+      <button type="button" id="wd-c" ${rep.removable ? "" : "disabled"}>${icon("trash")} ${t("wd.clean", { n: rep.removable })}</button></div>
+    ${list.length ? html`<div class="wd-list">${list.map((e) => html`<div class="wd-row">
+      <span class="chip ${e.state}">${t(`wd.state.${e.state}`)}</span>
+      <span class="wd-name" title="${e.name}">${e.job_name || e.name}</span>
+      <span class="wd-meta">${bytes(e.bytes)} · ${dateTime(e.modified)}</span>
+      ${e.removable ? html`<button type="button" data-wd="${e.name}" title="${t("common.remove")}" aria-label="${t("common.remove")}">${icon("trash")}</button>` : ""}</div>`)}</div>` : ""}
+    <p class="hint">${rep.clean_days > 0 ? t("wd.auto", { n: rep.clean_days }) : t("wd.auto_off")}</p>`);
+  const run = async (names, title) => {
+    const r = await ask({ title, text: t("wd.clean_text"), ok: t("common.remove"), danger: true });
+    if (!r.ok) return;
+    try {
+      const out = await api("POST", "/system/work/clean", { names });
+      toast(t("wd.cleaned", { n: out.removed, size: bytes(out.freed) }));
+      workPanel(box, out.report);
+    } catch (e) { fail(e); }
+  };
+  $("#wd-r", box).onclick = () => workPanel(box).catch(fail);
+  $("#wd-c", box).onclick = () => run([], t("wd.clean_q", { n: rep.removable, size: bytes(rep.removable_bytes) }));
+  for (const b of $$("[data-wd]", box)) b.onclick = () => run([b.dataset.wd], t("wd.one_q"));
 }
 
 // Protokolldatei (unter den Feldern von Einstellungen → Protokoll): letzte Zeilen, Aktualisieren,

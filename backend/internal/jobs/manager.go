@@ -57,6 +57,7 @@ type Manager struct {
 
 	mu       sync.Mutex
 	set      config.Settings
+	workLast WorkReport // letzte Prüfung des Arbeitsordners
 	paused   bool
 	running  map[int64]*run
 	conns    *sem
