@@ -1192,9 +1192,8 @@ async function fillSheet(id) {
     const now = upl.uploader.value.trim();
     if (now === was) return;
     try {
-      const nj = await api("PATCH", `/jobs/${id}`, { uploader: now });
+      await api("PATCH", `/jobs/${id}`, { uploader: now });
       toast(t("sheet.uploader_saved"));
-      if (now) offerLearn({ ...j, ...nj, uploader: now }, nj.category || j.category);
       return fillSheet(id);
     } catch (err) { fail(err); }
   };

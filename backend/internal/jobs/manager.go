@@ -626,6 +626,9 @@ func (m *Manager) PatchJob(ctx context.Context, id int64, p Patch) (*store.Job, 
 		}
 		if p.Uploader != nil && strings.TrimSpace(*p.Uploader) != j.Uploader {
 			j.Uploader, upChanged = strings.TrimSpace(*p.Uploader), true
+			if err := m.st.SetUploader(ctx, j.ID, j.Uploader); err != nil {
+				return err
+			}
 		}
 		if p.Category != nil && *p.Category != j.Category {
 			// Von Hand gesetzt: keine Erkennung mehr. Geleert: wieder automatisch.
