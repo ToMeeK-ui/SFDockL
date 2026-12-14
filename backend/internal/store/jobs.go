@@ -372,6 +372,13 @@ cat_manual=?,main_ext=?,xrel=?,auto_retries=?,tmdb=?,meta=? WHERE id=?`,
 	return err
 }
 
+// SetUploader schreibt nur den Uploader. SaveJob fasst die Spalte bewusst nicht an, damit ein laufender Job
+// einen nachgetragenen Wert nicht mit seinem Stand von vorher überschreibt.
+func (s *Store) SetUploader(ctx context.Context, id int64, uploader string) error {
+	_, err := s.db.ExecContext(ctx, "UPDATE job SET uploader=? WHERE id=?", uploader, id)
+	return err
+}
+
 // SaveProgress schreibt nur den Fortschritt (für den Sekundentakt, ohne andere Felder zu überschreiben).
 func (s *Store) SaveProgress(ctx context.Context, id, bytesDone int64, filesDone int) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE job SET bytes_done=?,files_done=? WHERE id=?", bytesDone, filesDone, id)

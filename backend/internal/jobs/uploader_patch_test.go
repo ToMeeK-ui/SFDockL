@@ -36,6 +36,9 @@ func TestPatchUploaderRewritesReport(t *testing.T) {
 	if _, err := e.m.PatchJob(context.Background(), j.ID, Patch{Uploader: &up}); err != nil {
 		t.Fatal(err)
 	}
+	if again, err := e.m.st.Job(context.Background(), j.ID); err != nil || again.Uploader != up {
+		t.Fatalf("Uploader nicht gespeichert: %v, gelesen %q", err, again.Uploader)
+	}
 	got, err := os.ReadFile(p)
 	if err != nil || !strings.Contains(string(got), "Uploader="+up) {
 		t.Fatalf("Bericht nicht aktualisiert: %v\n%s", err, got)
