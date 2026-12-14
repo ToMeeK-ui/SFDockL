@@ -3,7 +3,7 @@
 
 import {
   html, th, str, icon, $, $$, mount, bytes, speed, duration, dateTime, time, hhmm, isZero,
-  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu, copyText,
+  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu, trapModal, setBar, copyText,
 } from "./lib.js";
 import { SECTIONS, MASK, NAV } from "./schema.js";
 import { markdown } from "./md.js";
@@ -129,7 +129,7 @@ function renderLogin(msg = "") {
     <p>${t("login.hint")}</p>
     <label><span>${t("common.user")}</span><input name="user" autocomplete="username" required></label>
     <label><span>${t("common.password")}</span><input name="password" type="password" autocomplete="current-password" required></label>
-    <div class="err" id="err">${msg}</div>
+    <div class="err" id="err" role="alert">${msg}</div>
     <button class="primary" type="submit">${icon("lock")} ${t("login.submit")}</button>
   </form></div>`);
   const f = $("#f");
@@ -159,7 +159,7 @@ function renderSetup() {
     <label><span>${t("setup.password")}</span><input name="password" type="password" minlength="8" autocomplete="new-password" required></label>
     <label><span>${t("setup.password2")}</span><input name="password2" type="password" autocomplete="new-password" required></label>
     <label><span>${t("setup.sfdl")}</span><textarea name="pw" placeholder="${t("setup.sfdl_ph")}"></textarea></label>
-    <div class="err" id="err"></div>
+    <div class="err" id="err" role="alert"></div>
     <button class="primary" type="submit">${icon("check")} ${t("setup.submit")}</button>
   </form></div>`);
   const f = $("#f");
@@ -195,7 +195,7 @@ const VIEWS = [
 let picks = false;
 
 function startApp() {
-  if (!picks) { picks = true; pickMenu("select.catsel, .job-sort select"); }
+  if (!picks) { picks = true; pickMenu("select.catsel, .job-sort select, .sheet select[name=category]"); }
   mount(app, html`<div class="shell">
     <header class="top glass">
       <div class="brand"><img src="logo/sfdockl-icon.svg" alt=""><span>SF<b>Dock</b><i>L</i></span></div>
@@ -483,8 +483,8 @@ function renderQueue(full) {
 function jobActions(j, i, n) {
   const b = (act, ic, title, cls = "icon") => html`<button class="${cls}" data-act="${act}" title="${title}" aria-label="${title}">${icon(ic)}</button>`;
   return html`
-    ${i > 0 ? b("up", "up", t("common.up")) : ""}
-    ${i < n - 1 ? b("down", "down", t("common.down")) : ""}
+    ${i > 0 ? b("up", "up", t("job.up_title")) : ""}
+    ${i < n - 1 ? b("down", "down", t("job.down_title")) : ""}
     ${j.status === "paused" ? b("resume", "play", t("job.resume")) : ""}
     ${j.status === "waiting" ? b("resume", "retry", t("job.try_now")) : ""}
     ${j.status === "running" || j.status === "queued" || j.status === "waiting" ? b("pause", "pause", t("job.pause")) : ""}
@@ -636,7 +636,7 @@ function jobMeta(j) {
   if (j.status === "running" && j.step === "download") {
     parts.push(html`<span><b>${speed(j.speed)}</b></span>`);
     if (j.eta) parts.push(html`<span>${th("job.eta", { time: html`<b>${duration(j.eta)}</b>` })}</span>`);
-    if (j.conns) parts.push(html`<span>${t("job.conns", { n: j.conns })}</span>`);
+    if (j.conns) parts.push(html`<span>${t(j.conns === 1 ? "job.conns_one" : "job.conns", { n: j.conns })}</span>`);
   }
   if (j.files_total) parts.push(html`<span>${t("job.files", { done: j.files_done, total: j.files_total })}</span>`);
   if (j.category && !sortOn()) parts.push(html`<span>${icon("folder")} ${j.category}</span>`);
@@ -673,7 +673,7 @@ function renderJob(j) {
     el.dataset.k = key;
     $(".job-actions", el).innerHTML = str(jobActions(j, i, state.order.length));
   }
-  $(".bar i", el).style.width = percent(j) + "%";
+  setBar($(".bar i", el), percent(j));
   const meta = $(".job-meta", el);
   if (!(document.activeElement?.tagName === "SELECT" && meta.contains(document.activeElement))) meta.innerHTML = str(html`${jobMeta(j)}`);
   const err = $(".err", el);
@@ -681,6 +681,13 @@ function renderJob(j) {
   err.hidden = !msg;
   err.textContent = msg || "";
   sortRow($(".job-sort", el), j);
+}
+
+// catOptions: <option>-Liste der Kategorien; eine inzwischen gelöschte, aber noch gesetzte Kategorie bleibt wählbar.
+function catOptions(current) {
+  const names = catNames();
+  if (current && !names.includes(current)) names.push(current);
+  return names.map((n) => html`<option value="${n}" ${n === current ? "selected" : ""}>${n}</option>`);
 }
 
 // „Zu prüfen“: Kategorie wählen und einsortieren, direkt in der Karte.
@@ -772,7 +779,7 @@ async function onQueueClick(e) {
   if (act === "open") return openSheet(id);
   if (act === "files") return toggleFiles(card, id, !state.open.has(id));
   try {
-    if (act === "up" || act === "down") return await move(id, act === "up" ? -1 : 1);
+    if (act === "up" || act === "down") return await move(id, act === "up" ? -1 : 1, e.shiftKey);
     if (act === "kind") return await toggleKind(id, btn.dataset.kind);
     if (act === "sort") {
       const category = $(".job-sort select", card).value;
@@ -851,6 +858,23 @@ async function loadFiles(id) {
   const prev = state.files.get(id);
   const act = files.find((f) => f.status === "active");
   const pre = commonDir(files);
+  // Gleiche Dateien im gleichen Zustand: nur die Zeilen mit neuem Stand austauschen, nichts neu aufbauen
+  // (Scrollposition, Markierung und Fokus bleiben; die Liste flackert nicht alle 2 s).
+  const shape = (l) => l.map((f) => `${f.id}|${f.status}|${f.rel}`).join("\n");
+  const oldList = $(".jf-list", box);
+  if (prev && oldList && shape(prev) === shape(files)) {
+    const tmp = document.createElement("div");
+    files.forEach((f, i) => {
+      const o = prev[i];
+      if (o.bytes_done === f.bytes_done && o.size === f.size && o.error === f.error) return;
+      const row = $(`.jf[data-f="${f.id}"]`, oldList);
+      if (!row) return;
+      mount(tmp, fileRow(f, pre));
+      row.replaceWith(tmp.firstElementChild);
+    });
+    state.files.set(id, files);
+    return;
+  }
   mount(box, html`${act ? html`<div class="jf-now">${icon("download")}<span>${th("job.now_loading", { name: html`<b>${act.rel.slice(pre.length)}</b>` })}</span></div>` : ""}
     <div class="jf-list">${files.map((f) => fileRow(f, pre))}</div>`);
   const list = $(".jf-list", box);
@@ -873,12 +897,12 @@ setInterval(() => {
   }
 }, 2000);
 
-async function move(id, dir) {
+async function move(id, dir, edge = false) {
   const o = [...state.order];
   const i = o.indexOf(id);
-  const k = i + dir;
-  if (i < 0 || k < 0 || k >= o.length) return;
-  [o[i], o[k]] = [o[k], o[i]];
+  const k = edge ? (dir < 0 ? 0 : o.length - 1) : i + dir;
+  if (i < 0 || k < 0 || k >= o.length || k === i) return;
+  if (edge) { o.splice(i, 1); o.splice(k, 0, id); } else [o[i], o[k]] = [o[k], o[i]];
   await api("PUT", "/queue/order", { ids: o });
 }
 
@@ -982,7 +1006,7 @@ function updateSheetMove(j) {
   if (c) c.innerHTML = str(chip(j));
   const sec = $(".rs-move", el);
   if (!sec) return fillSheet(j.id);
-  $(".bar i", sec).style.width = mvPercent(j) + "%";
+  setBar($(".bar i", sec), mvPercent(j));
   $(".rs-meta", sec).innerHTML = str(html`${mvMeta(j)}`);
   $(".rs-busy", sec).innerHTML = str(html`${icon("folder")} ${t("sheet.resort_busy", { p: Math.floor(mvPercent(j)) })}`);
 }
@@ -1001,11 +1025,9 @@ function offerLearn(j, category) {
     <button type="button" class="primary">${t("learn.ok")}</button>
     <button type="button" class="icon" aria-label="${t("common.close")}" title="${t("common.close")}">${icon("x")}</button>`);
   box.append(el);
-  const timer = setTimeout(() => el.remove(), 15000);
   const [ok, close] = el.querySelectorAll("button");
-  close.onclick = () => { clearTimeout(timer); el.remove(); };
+  close.onclick = () => el.remove();
   ok.onclick = async () => {
-    clearTimeout(timer);
     el.remove();
     try {
       state.settings = await api("POST", `/jobs/${j.id}/learn`);
@@ -1069,11 +1091,11 @@ async function fillSheet(id) {
       ${done && !j.moving ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
       <button class="icon" data-act="close" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x")}</button></div>
     <h2 class="nm" id="sheet-nm" tabindex="-1">${wbr(j.name)}</h2>
-    <div class="bar"><i data-p="${percent(j)}"></i></div>
+    <div class="bar ${j.status}"><i data-p="${percent(j)}"></i></div>
     ${j.error ? html`<p class="err">${jobError(j)}</p>` : ""}
     <section><h4>${t("sheet.overview")}</h4><div class="kv">
-      <span>${t("sheet.size")}</span><div class="sz">${t("job.size", { done: bytes(j.bytes_done), total: bytes(j.bytes_total) })}</div>
-      <span>${t("sheet.files")}</span><div>${j.files_done}/${j.files_total}</div>
+      ${j.bytes_total ? html`<span>${t("sheet.size")}</span><div class="sz">${t("job.size", { done: bytes(j.bytes_done), total: bytes(j.bytes_total) })}</div>` : ""}
+      ${j.files_total ? html`<span>${t("sheet.files")}</span><div>${j.files_done}/${j.files_total}</div>` : ""}
       <span>${t("sheet.server")}</span><div>${j.host || "–"}</div>
       <span>${t("sheet.source")}</span><div>${sourceText(j.source)}${j.sfdl_name ? html` · <span class="mono">${j.sfdl_name}</span>` : ""}</div>
       ${j.uploader ? html`<span>${t("sheet.uploader")}</span><div>${j.uploader}</div>` : ""}
@@ -1081,7 +1103,7 @@ async function fillSheet(id) {
       <span>${t("sheet.created")}</span><div>${dateTime(j.created)}</div>
       ${!isZero(j.finished) ? html`<span>${t("sheet.finished")}</span><div>${dateTime(j.finished)}</div>` : ""}
       ${j.active_secs ? html`<span>${t("sheet.duration")}</span><div>${duration(j.active_secs)}</div>` : ""}
-      ${j.dl_ms ? html`<span>${t("sheet.dltime")}</span><div>${duration(j.dl_ms / 1000)}${avgSpeed(j) ? ` · ${t("sheet.avg", { speed: speed(avgSpeed(j)) })}` : ""}${j.dl_conns ? ` · ${t("job.conns", { n: j.dl_conns })}` : ""}</div>` : ""}
+      ${j.dl_ms ? html`<span>${t("sheet.dltime")}</span><div>${duration(j.dl_ms / 1000)}${avgSpeed(j) ? ` · ${t("sheet.avg", { speed: speed(avgSpeed(j)) })}` : ""}${j.dl_conns ? ` · ${t(j.dl_conns === 1 ? "job.conns_one" : "job.conns", { n: j.dl_conns })}` : ""}</div>` : ""}
       ${done && j.category ? html`<span>${t("sheet.category")}</span><div>${j.category}</div>` : ""}
       ${j.main_ext ? html`<span>${t("sheet.main_ext")}</span><div class="mono">${j.main_ext}</div>` : ""}
       ${j.target ? html`<span>${t("sheet.target")}</span><div class="mono">${j.target}</div>` : ""}
@@ -1092,10 +1114,12 @@ async function fillSheet(id) {
     ${resortSection(j)}
     ${!done ? html`<section><h4>${t("sheet.edit")}</h4><form id="ed" class="grid2">
       <label><span>${t("sheet.name")}</span><input name="name" value="${j.name}" maxlength="300"></label>
-      <label><span>${t("sheet.category")}</span><input name="category" value="${j.category}" placeholder="${t("sheet.category_ph")}" list="cats"></label>
+      ${j.status === "review"
+        ? html`<label><span>${t("sheet.category")}</span><select name="category"><option value="">${t("job.sort_none")}</option>${catOptions(j.category)}</select></label>`
+        : html`<label><span>${t("sheet.category")}</span><input name="category" value="${j.category}" placeholder="${t("sheet.category_ph")}" list="cats"></label>`}
       <label><span>${t("sheet.priority")}</span><select name="priority">${[5, 1, 0, -1, -5].map((p) => html`<option value="${p}" ${p === j.priority ? "selected" : ""}>${t(`prio.${p}`)}</option>`)}</select></label>
       <label><span>${t("sheet.own_target")}</span><input name="target" value="${j.target}" placeholder="${t("sheet.target_ph")}"></label>
-      <div class="actions span2"><button class="primary" type="submit">${icon("check")} ${t("common.save")}</button></div>
+      <div class="actions span2"><button class="${j.status === "review" ? "" : "primary"}" type="submit">${icon("check")} ${t("common.save")}</button></div>
     </form><datalist id="cats">${catNames().map((n) => html`<option value="${n}"></option>`)}</datalist></section>` : ""}
     ${files.length ? html`<section><h4>${t("sheet.files_n", { n: files.length })}</h4>
       ${pickable ? html`<p class="hint">${t("sheet.files_hint")}</p>` : ""}
@@ -1105,7 +1129,10 @@ async function fillSheet(id) {
         <span class="chip ${f.status === "done" ? "done" : f.status === "failed" ? "failed" : f.status === "active" ? "running" : ""}">${bytes(f.size)}</span>
       </label>`)}</div>
       ${isPick(j) ? html`<div class="actions"><button class="primary" data-act="start">${icon("play")} ${t("sheet.pick_start")}</button></div>` : ""}</section>` : ""}
-    ${d.speedreport ? html`<section><h4>${t("sheet.speedreport")}</h4><textarea id="sr" class="mono" readonly rows="${Math.min(12, d.speedreport.split("\n").length + 1)}">${d.speedreport}</textarea>
+    ${d.speedreport ? html`<section><h4>${t("sheet.speedreport")}</h4>
+      <form id="upl" class="inline-form"><label class="grow"><span>${t("sheet.uploader")}</span><input name="uploader" value="${j.uploader}" maxlength="200" placeholder="${t("sheet.uploader_ph")}"></label>
+        <button type="submit">${icon("check")} ${t("common.save")}</button></form>
+      <textarea id="sr" class="mono" readonly rows="${Math.min(12, d.speedreport.split("\n").length + 1)}">${d.speedreport}</textarea>
       <div class="actions"><button type="button" data-act="sr-copy">${icon("copy")} ${t("common.copy")}</button>
       <a class="btn" href="/api/v1/jobs/${j.id}/speedreport?download=1" download>${icon("download")} ${t("common.download")}</a></div></section>` : ""}
     <section><h4>${t("sheet.log")}</h4><div class="log" id="log">${(d.logs || []).map(logLine)}</div></section>`);
@@ -1156,6 +1183,19 @@ async function fillSheet(id) {
         hist.cache = null;
         if (location.hash.startsWith("#/history")) route();
       }
+    } catch (err) { fail(err); }
+  };
+  const upl = $("#upl", s.el);
+  if (upl) upl.onsubmit = async (e) => {
+    e.preventDefault();
+    const was = j.uploader || "";
+    const now = upl.uploader.value.trim();
+    if (now === was) return;
+    try {
+      const nj = await api("PATCH", `/jobs/${id}`, { uploader: now });
+      toast(t("sheet.uploader_saved"));
+      if (now) offerLearn({ ...j, ...nj, uploader: now }, nj.category || j.category);
+      return fillSheet(id);
     } catch (err) { fail(err); }
   };
   const rs = $("#rs", s.el);
@@ -1219,7 +1259,7 @@ function updateSheetHead(j) {
   const c = $(".c", el);
   if (c) c.innerHTML = str(chip(j));
   const i = $(".bar i", el);
-  if (i) i.style.width = percent(j) + "%";
+  if (i) setBar(i, percent(j));
   const sz = $(".sz", el);
   if (sz) sz.textContent = t("job.size", { done: bytes(j.bytes_done), total: bytes(j.bytes_total) });
 }
@@ -1244,13 +1284,21 @@ async function viewHistory(main) {
   mount(main, html`<div class="toolbar"><h2>${t("nav.history")}</h2><div class="grow"></div>
     <select id="hs" title="${t("hist.status")}">${opt([["", t("hist.all")], ["done", t("status.done")], ["failed", t("hist.failed")], ["canceled", t("status.canceled")]], hist.status)}</select>
     <select id="hd" title="${t("hist.period")}">${opt([["", t("hist.ever")], ["7", t("hist.7")], ["30", t("hist.30")], ["365", t("hist.365")]], hist.days)}</select>
-    <input id="hq" type="search" placeholder="${t("hist.search")}" value="${hist.q}" class="search"></div>
+    <input id="hq" type="search" placeholder="${t("hist.search")}" value="${hist.q}" class="search">
+    <button type="button" id="h-retry" ${hist.status === "failed" || hist.status === "canceled" ? "" : "hidden"}>${icon("retry")} ${t("hist.retry_all")}</button>
+    <button type="button" id="h-clear">${icon("trash")} ${t("hist.clear")}</button></div>
     <div id="hstat"></div>
     <div class="list" id="hl"><div class="empty">${t("common.loading")}</div></div>
     <div class="more" id="hmore" hidden><button id="hmb">${t("hist.more")}</button></div>`);
   const q = $("#hq");
   q.oninput = debounce(() => { hist.q = q.value.trim(); loadHistory(); }, 250);
-  $("#hs").onchange = (e) => { hist.status = e.target.value; loadHistory(); };
+  $("#hs").onchange = (e) => {
+    hist.status = e.target.value;
+    $("#h-retry").hidden = hist.status !== "failed" && hist.status !== "canceled";
+    loadHistory();
+  };
+  $("#h-retry").onclick = () => bulkHistory("retry").catch(fail);
+  $("#h-clear").onclick = () => bulkHistory("clear").catch(fail);
   $("#hd").onchange = (e) => { hist.days = e.target.value; loadHistory(); };
   $("#hmb").onclick = () => loadHistory(true);
   main.onclick = (e) => {
@@ -1267,6 +1315,35 @@ async function viewHistory(main) {
     if (sel) setCategory(sel, hist.jobs.get(+sel.dataset.id));
   };
   loadHistory();
+}
+
+// bulkHistory wendet "retry" (neu starten) bzw. "clear" (aus dem Verlauf entfernen, Dateien bleiben) auf alle
+// Einträge an, die zum aktuellen Filter passen – nicht nur auf die angezeigten.
+async function bulkHistory(kind) {
+  const p = histQuery();
+  p.set("limit", 500);
+  const ids = [];
+  for (let off = 0; ; off += 500) {
+    p.set("offset", off);
+    const page = await api("GET", `/history?${p}`);
+    for (const j of page) if (kind === "clear" || j.status === "failed" || j.status === "canceled") ids.push(j.id);
+    if (page.length < 500) break;
+  }
+  if (!ids.length) return toast(t("hist.bulk_none"));
+  const r = await ask({
+    title: t(kind === "retry" ? "hist.retry_q" : "hist.clear_q", { n: ids.length }),
+    text: kind === "clear" ? t("hist.clear_text") : "",
+    ok: t(kind === "retry" ? "hist.retry_ok" : "common.remove"),
+    danger: kind === "clear",
+  });
+  if (!r.ok) return;
+  let failed = 0;
+  for (const id of ids) {
+    try { await api(kind === "retry" ? "POST" : "DELETE", kind === "retry" ? `/jobs/${id}/retry` : `/jobs/${id}`); } catch { failed++; }
+  }
+  toast(t(kind === "retry" ? "hist.retried" : "hist.cleared", { n: ids.length - failed }));
+  hist.cache = null;
+  route();
 }
 
 function histQuery() {
@@ -1352,7 +1429,7 @@ function histStats(s) {
       <div class="stat"><b>${s.done}</b><span>${t("stats.done")}</span></div>
       <div class="stat"><b>${bytes(s.bytes)}</b><span>${t("stats.loaded")}</span></div>
       <div class="stat" title="${avg ? t("stats.avg_hint", { speed: speed(avg) }) : ""}"><b>${med ? speed(med) : "–"}</b><span>${t("stats.avg")}</span></div>
-      <div class="stat ${s.failed ? "bad" : ""}"><b>${s.failed}</b><span>${t("stats.failed")}</span></div>
+      <div class="stat ${s.failed ? "bad" : ""}"><b>${s.failed}</b><span>${t(s.failed === 1 ? "stats.failed_one" : "stats.failed")}</span></div>
       ${s.canceled ? html`<div class="stat"><b>${s.canceled}</b><span>${t("stats.canceled")}</span></div>` : ""}
     </div>
     <div class="glass months" title="${t("stats.months")}">${s.months.map((m) => html`<div class="mcol" title="${t("stats.month", { month: mon(m), year: m.month.slice(0, 4), n: m.count, size: bytes(m.bytes) })}">
@@ -1587,7 +1664,18 @@ function readSection(sec, form) {
 }
 
 function clearFieldErrors(form) {
-  for (const el of $$(".field", form)) { el.classList.remove("bad"); $(".msg", el)?.remove(); }
+  for (const el of $$(".field", form)) {
+    el.classList.remove("bad");
+    const m = $(".msg", el);
+    if (!m) continue;
+    const inp = $("[aria-invalid]", el);
+    if (inp) {
+      inp.removeAttribute("aria-invalid");
+      const rest = (inp.getAttribute("aria-describedby") || "").split(" ").filter((x) => x && x !== m.id).join(" ");
+      if (rest) inp.setAttribute("aria-describedby", rest); else inp.removeAttribute("aria-describedby");
+    }
+    m.remove();
+  }
 }
 
 // Feldfehler (422) an die Felder schreiben. true = es waren Feldfehler.
@@ -1600,7 +1688,13 @@ function showFieldErrors(form, r) {
     if (!el) continue;
     el.classList.add("bad");
     el.hidden = false; // auch wenn der Schalter aus ist: der Fehler muss sichtbar sein
-    el.insertAdjacentHTML("beforeend", str(html`<div class="msg">${msg}</div>`));
+    const mid = `fe-${k.replace(/[^a-z0-9_-]/gi, "_")}`;
+    el.insertAdjacentHTML("beforeend", str(html`<div class="msg" id="${mid}">${msg}</div>`));
+    const inp = $("input, select, textarea", el);
+    if (inp) {
+      inp.setAttribute("aria-invalid", "true");
+      inp.setAttribute("aria-describedby", `${inp.getAttribute("aria-describedby") || ""} ${mid}`.trim());
+    }
     const card = el.closest("details");
     if (card) card.open = true;
     shown++;
@@ -1738,7 +1832,7 @@ function logPanel(panel, lines = 300) {
   mount(panel, html`<h4>${t("log.file")}</h4>
     <p class="hint">${t("log.text")}</p>
     <div class="toolbar"><select id="lg-n">${[100, 300, 1000, 5000].map((n) => html`<option value="${n}" ${n === lines ? "selected" : ""}>${t("log.lines", { n })}</option>`)}</select>
-      <label class="lg-dbg"><span class="switch"><input type="checkbox" id="lg-dbg" checked><span></span></span> ${t("common.details")}</label>
+      <label class="lg-dbg"><span class="switch"><input type="checkbox" id="lg-dbg"><span></span></span> ${t("common.details")}</label>
       <div class="grow"></div>
       <button type="button" id="lg-r">${icon("retry")} ${t("common.refresh")}</button>
       <a class="btn" href="/api/v1/system/log?download=1" download="sfdockl.log">${icon("download")} ${t("common.download")}</a></div>
@@ -1775,11 +1869,20 @@ function applyUnits(u) {
   try { localStorage.setItem("sfdockl-units", u || "decimal"); } catch { /* egal */ }
 }
 
+// syncThemeColor: Farbe der Browserleiste (theme-color) passend zum Hintergrund des gewählten Themas.
+function syncThemeColor() {
+  const bg = getComputedStyle(document.body).backgroundColor;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg);
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncThemeColor);
+try { applyTheme(localStorage.getItem("sfdockl-theme")); } catch { /* egal */ } // vor der Anmeldung: zuletzt gewähltes Thema
+
 function applyTheme(theme) {
   const root = document.documentElement;
   if (theme === "dark" || theme === "light") root.dataset.theme = theme;
   else delete root.dataset.theme;
   try { localStorage.setItem("sfdockl-theme", theme || "auto"); } catch { /* egal */ }
+  syncThemeColor();
 }
 
 async function loadTheme() {
@@ -1853,20 +1956,22 @@ async function viewPasswords(main) {
   $("#p-import").onclick = () => {
     const m = document.createElement("div");
     m.className = "modal";
-    m.innerHTML = str(html`<form class="card glass wide"><h1>${icon("upload")} ${t("pw.import")}</h1>
+    m.innerHTML = str(html`<form class="card glass wide" role="dialog" aria-modal="true" aria-labelledby="pw-imp-title"><h1 id="pw-imp-title">${icon("upload")} ${t("pw.import")}</h1>
       <p>${t("pw.import_text")}</p>
       <textarea name="t" required></textarea>
       <div class="actions"><button type="button" data-v="0">${t("common.cancel")}</button><button class="primary" type="submit">${t("pw.apply")}</button></div></form>`);
     document.body.append(m);
     const f = $("form", m);
     f.t.focus();
-    m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-v='0']")) m.remove(); });
+    const close = () => { release(); m.remove(); };
+    const release = trapModal(m, close);
+    m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-v='0']")) close(); });
     f.onsubmit = async (e) => {
       e.preventDefault();
       try {
         const r = await api("POST", "/passwords/import", f.t.value);
         toast(t("pw.imported", { n: r.imported }));
-        m.remove();
+        close();
         load();
       } catch (err) { fail(err); }
     };
@@ -1968,7 +2073,7 @@ async function aboutPanel(panel) {
       <h4 class="about-h">${t("about.services")}<span>${t("about.services_text")}</span></h4>
       <dl class="about-list">
         <dt><img class="about-tmdb" src="about/tmdb.svg" alt="TMDB" height="10"></dt>
-        <dd>${t("about.tmdb")} ${link("https://www.themoviedb.org", "themoviedb.org")}<small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></dd>
+        <dd>${t("about.tmdb")} ${link("https://www.themoviedb.org", "themoviedb.org")}<details class="legal"><summary>${t("about.legal")}</summary><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></details></dd>
         <dt>xREL</dt><dd>${t("about.xrel")} ${link("https://www.xrel.to", "xrel.to")}</dd>
         <dt>srrDB</dt><dd>${t("about.srrdb")} ${link("https://www.srrdb.com", "srrdb.com")}</dd>
         <dt>Plex</dt><dd>${t("about.plex")}</dd>

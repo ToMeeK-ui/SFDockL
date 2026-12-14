@@ -13,6 +13,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
@@ -30,6 +31,7 @@ type Server struct {
 	m       *jobs.Manager
 	log     *slog.Logger
 	web     fs.FS
+	assets  sync.Map // Pfad → *asset: Oberflächendateien mit ETag und gzip
 	version string
 	logins  limiter
 
@@ -168,12 +170,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	if st, err := fs.Stat(s.web, p); err != nil || st.IsDir() {
 		p = "index.html"
 	}
-	if p == "index.html" {
-		w.Header().Set("Cache-Control", "no-cache")
-	} else {
-		w.Header().Set("Cache-Control", "public, max-age=300")
-	}
-	http.ServeFileFS(w, r, s.web, p)
+	serveAsset(w, r, &s.assets, s.web, p)
 }
 
 func (s *Server) health(w http.ResponseWriter, r *http.Request) {

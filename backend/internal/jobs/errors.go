@@ -87,6 +87,20 @@ func errRef(k Kind, err error) i18n.Ref {
 	return i18n.R("jerr.detail", "kind", i18n.R(head), "detail", detail)
 }
 
+// userRef ist die Meldung für die Oberfläche: Fehlerart plus ein Satz mit dem nächsten Schritt statt des Rohtexts
+// des Servers oder Systems. Den Rohtext (ref aus errRef) bekommt nur das Protokoll. Fehler mit eigenem Text
+// (Zahlen, Dateien) und Arten ohne Hinweis bleiben, wie sie sind.
+func userRef(k Kind, err error, ref i18n.Ref) i18n.Ref {
+	var je *jobErr
+	if errors.As(err, &je) && !je.ref.IsZero() {
+		return ref
+	}
+	if k == "" || !i18n.Has("hint."+string(k)) {
+		return ref
+	}
+	return i18n.R("jerr.hint", "kind", i18n.R("kind."+string(k)), "hint", i18n.R("hint."+string(k)))
+}
+
 // netKey ersetzt häufige Netzfehler durch Klartext mit dem Fachbegriff in Klammern
 // („dial tcp ••••: connect: connection refused“ → „Server lehnt die Verbindung ab (connection refused)“).
 // Unbekannte Fehler bleiben wie sie sind.

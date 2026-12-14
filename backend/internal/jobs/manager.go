@@ -423,8 +423,9 @@ func (m *Manager) finish(j *store.Job, r *run, err, cause error) {
 		m.note(j.ID, "info", i18n.R("jl.review"))
 	default:
 		kind := kindOf(err)
-		ref := errRef(kind, err).Map(redact.Default.Clean)
-		j.Error, j.ErrorKind, j.ErrorRef = redact.Default.Clean(ref.Text(i18n.DE)), string(kind), json.RawMessage(ref.JSON())
+		ref := errRef(kind, err).Map(redact.Default.Clean) // mit Rohtext, nur fürs Protokoll
+		shown := userRef(kind, err, ref)                   // mit nächstem Schritt, für die Oberfläche
+		j.Error, j.ErrorKind, j.ErrorRef = redact.Default.Clean(shown.Text(i18n.DE)), string(kind), json.RawMessage(shown.JSON())
 		j.Attempts++
 		if pause, ok := retryPause(set.Connection, kind, j.Attempts); ok {
 			j.Status, j.NextTry = store.StatusWaiting, time.Now().Add(pause)
@@ -613,13 +614,18 @@ type Patch struct {
 	Category *string `json:"category"`
 	Priority *int    `json:"priority"`
 	Target   *string `json:"target"`
+	Uploader *string `json:"uploader"` // nachtragen: wirkt auf den Speedreport, auch nach dem Fertigwerden
 }
 
 func (m *Manager) PatchJob(ctx context.Context, id int64, p Patch) (*store.Job, error) {
 	var out *store.Job
+	upChanged := false
 	err := m.update(ctx, id, func(j *store.Job) error {
 		if p.Name != nil && *p.Name != "" {
 			j.Name = *p.Name
+		}
+		if p.Uploader != nil && strings.TrimSpace(*p.Uploader) != j.Uploader {
+			j.Uploader, upChanged = strings.TrimSpace(*p.Uploader), true
 		}
 		if p.Category != nil && *p.Category != j.Category {
 			// Von Hand gesetzt: keine Erkennung mehr. Geleert: wieder automatisch.
@@ -638,6 +644,9 @@ func (m *Manager) PatchJob(ctx context.Context, id int64, p Patch) (*store.Job, 
 		out = j
 		return nil
 	})
+	if err == nil && upChanged && out != nil {
+		m.rewriteSpeedreport(out)
+	}
 	m.poke()
 	return out, err
 }

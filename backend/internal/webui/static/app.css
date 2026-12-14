@@ -3,66 +3,33 @@
 /* Grundfarben aus dem Logo (assets/logo/README.md). */
 
 :root {
-  --bg: #0b1524;
-  --bg-raised: #16263f;
-  --glass: rgba(255, 255, 255, 0.055);
-  --glass-hi: rgba(255, 255, 255, 0.09);
-  --line: rgba(255, 255, 255, 0.10);
-  --text: #e8eef6;
-  --text-muted: #8a9bb3;
-  --primary: #22d3c0;      /* Türkis: Knöpfe, Links, aktive Elemente */
-  --primary-dark: #0e8c9c;
-  --on-primary: #0b1524;   /* Text auf Türkis */
-  --accent: #ffb547;       /* Orange: Download, Fortschritt */
-  --ok: #4ade80;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  --shadow: 0 10px 40px rgba(0, 0, 0, 0.35);
+  color-scheme: light dark; /* folgt dem System; data-theme erzwingt eine Seite */
+  --bg: light-dark(#eef2fb, #0b1524);
+  --bg-raised: light-dark(#dfe6f7, #16263f);
+  --glass: light-dark(rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0.055));
+  --glass-hi: light-dark(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.09));
+  --line: light-dark(rgba(20, 30, 60, 0.10), rgba(255, 255, 255, 0.10));
+  --field-line: light-dark(rgba(20, 30, 60, 0.40), rgba(255, 255, 255, 0.32)); /* Rand von Feldern: mind. 3:1 */
+  --text: light-dark(#141a2e, #e8eef6);
+  --text-muted: light-dark(#5b6684, #9aabc2);
+  /* Hell: Türkis und Statusfarben dunkler, damit sie auf Weiß lesbar bleiben (mind. 4,5:1). */
+  --primary: light-dark(#0f766e, #22d3c0);      /* Türkis: Knöpfe, Links, aktive Elemente */
+  --primary-dark: light-dark(#0e7490, #0e8c9c);
+  --on-primary: light-dark(#fff, #0b1524);      /* Text auf Türkis */
+  --accent: light-dark(#e08a00, #ffb547);       /* Orange: Download, Fortschritt */
+  --accent-hi: #ffd27a;                         /* Balkenverlauf: heller und dunkler Rand um --accent */
+  --accent-lo: #ff9f2e;
+  --ok: light-dark(#15803d, #4ade80);
+  --warn: light-dark(#b45309, #fbbf24);
+  --bad: light-dark(#dc2626, #f87171);
+  --scrim: rgba(5, 8, 20, 0.5);                 /* Abdunklung hinter Fenstern */
+  --shadow-color: light-dark(rgba(30, 40, 80, 0.12), rgba(0, 0, 0, 0.35));
+  --shadow: 0 10px 36px var(--shadow-color);
   --radius: 18px;
   --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; /* Inter nur, wenn installiert */
-  color-scheme: dark;
 }
-
-/* Hell: Türkis und Statusfarben dunkler, damit sie auf Weiß lesbar bleiben (mind. 4,5:1). */
-:root[data-theme="light"] {
-  --bg: #eef2fb;
-  --bg-raised: #dfe6f7;
-  --glass: rgba(255, 255, 255, 0.65);
-  --glass-hi: rgba(255, 255, 255, 0.9);
-  --line: rgba(20, 30, 60, 0.10);
-  --text: #141a2e;
-  --text-muted: #5b6684;
-  --primary: #0f766e;
-  --primary-dark: #0e7490;
-  --on-primary: #fff;
-  --ok: #15803d;
-  --warn: #b45309;
-  --bad: #dc2626;
-  --accent: #e08a00;
-  --shadow: 0 10px 30px rgba(30, 40, 80, 0.12);
-  color-scheme: light;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #eef2fb;
-    --bg-raised: #dfe6f7;
-    --glass: rgba(255, 255, 255, 0.65);
-    --glass-hi: rgba(255, 255, 255, 0.9);
-    --line: rgba(20, 30, 60, 0.10);
-    --text: #141a2e;
-    --text-muted: #5b6684;
-    --primary: #0f766e;
-    --primary-dark: #0e7490;
-    --on-primary: #fff;
-    --ok: #15803d;
-    --warn: #b45309;
-    --bad: #dc2626;
-    --accent: #e08a00;
-    --shadow: 0 10px 30px rgba(30, 40, 80, 0.12);
-    color-scheme: light;
-  }
-}
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
@@ -70,15 +37,15 @@ body {
   font-family: var(--font);
   color: var(--text);
   background: var(--bg);
-  background-image:
-    radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--primary-dark) 22%, transparent), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%),
-    linear-gradient(180deg, var(--bg), var(--bg-raised));
-  background-attachment: fixed;
   font-size: 15px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
 }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, color-mix(in srgb, var(--primary-dark) 22%, transparent), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, color-mix(in srgb, var(--primary) 16%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg), var(--bg-raised)); }
 .sprite { display: none; }
 svg { width: 20px; height: 20px; flex: none; }
 a { color: var(--primary); }
@@ -124,9 +91,14 @@ a.btn[download] svg { color: var(--accent); }
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+/* Weichzeichner nur dort, wo Glas über Inhalt liegt (Fenster, Meldungen); Listenzeilen und Karten brauchen ihn nicht. */
+.sheet, .modal .glass, .toasts .glass {
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
 }
+/* Kein Glas in Glas: eine Fläche in einer Fläche bekommt keinen zweiten Rand-Schatten. */
+.glass .glass { box-shadow: none; background: var(--glass); }
 
 /* --- Knöpfe und Felder --- */
 button, .btn {
@@ -149,7 +121,7 @@ button.icon.danger:hover { color: var(--bad); }
 
 input, select, textarea {
   font: inherit; color: var(--text); background: color-mix(in srgb, var(--bg) 55%, transparent);
-  border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; width: 100%;
+  border: 1px solid var(--field-line); border-radius: 10px; padding: 9px 12px; width: 100%;
 }
 input:focus, select:focus, textarea:focus, button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent); outline-offset: 1px;
@@ -213,7 +185,7 @@ button.job-name:hover, .row button.title:hover { border-color: transparent; }
 .jf-empty { font-size: 13px; color: var(--text-muted); padding: 4px 0; }
 .job-actions { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
 .bar { height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--text) 8%, transparent); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, #ffd27a, var(--accent) 60%, #ff9f2e); transition: width .4s ease; }
+.bar i { display: block; height: 100%; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--accent-hi), var(--accent) 60%, var(--accent-lo)); transition: width .4s ease; }
 .job.paused .bar i, .job.waiting .bar i { background: var(--text-muted); }
 .job.failed .bar i { background: var(--bad); }
 .job.done .bar i { background: var(--ok); }
@@ -310,7 +282,7 @@ button.job-name:hover, .row button.title:hover { border-color: transparent; }
 .card label span { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
 
 /* --- Seitenfenster (Details) --- */
-.sheet-bg { position: fixed; inset: 0; background: rgba(5, 8, 20, .5); z-index: 20; animation: fade .15s; }
+.sheet-bg { position: fixed; inset: 0; background: var(--scrim); z-index: 20; animation: fade .15s; }
 .sheet {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(640px, 100%); z-index: 21; overflow: auto;
   padding: 20px; border-radius: var(--radius) 0 0 var(--radius); animation: slide .2s ease;
@@ -318,8 +290,17 @@ button.job-name:hover, .row button.title:hover { border-color: transparent; }
 }
 .sheet h2 { margin: 0; font-size: 19px; word-break: break-word; flex: 1; }
 /* Das Kreuz bleibt oben rechts, auch wenn die Knöpfe umbrechen (deutsche Texte sind länger). */
-.sheet > .toolbar { position: relative; padding-right: 44px; }
-.sheet > .toolbar > [data-act="close"] { position: absolute; top: 0; right: 0; }
+.sheet > .toolbar { position: sticky; top: -20px; z-index: 2; margin: -20px -20px 0; padding: 20px 64px 10px 20px;
+  background: color-mix(in srgb, var(--bg) 97%, transparent); backdrop-filter: blur(8px); }
+.sheet > .toolbar > [data-act="close"] { right: 20px; top: 20px; }
+.sheet .bar.review i { background: var(--warn); }
+.sheet .bar.done i { background: var(--ok); }
+.sheet .bar.failed i { background: var(--bad); }
+.sheet .bar.paused i, .sheet .bar.waiting i { background: var(--text-muted); }
+.sheet .bar.extracting i { background: linear-gradient(90deg, var(--primary), var(--primary-dark)); }
+.inline-form { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.inline-form label span { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
+.sheet > .toolbar > [data-act="close"] { position: absolute; }
 .sheet section { margin-top: 18px; }
 .sheet section > h4 { margin: 0 0 8px; color: var(--text-muted); font-weight: 600; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; }
 .kv { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 14px; }
@@ -354,7 +335,7 @@ button.job-name:hover, .row button.title:hover { border-color: transparent; }
 .toast.learn { flex-wrap: wrap; }
 .toast.learn > svg { color: var(--accent); }
 .actions.resort select { flex: 1; min-width: 0; }
-.modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(5, 8, 20, .5); }
+.modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: var(--scrim); }
 .modal .card { background: color-mix(in srgb, var(--bg) 88%, transparent); width: min(560px, 100%); }
 /* Release-Namen haben keine Leerzeichen und liefen sonst über den Rand der Karte. */
 .modal .card p, .modal .card h1 { overflow-wrap: anywhere; }
@@ -432,7 +413,7 @@ a.btn { text-decoration: none; }
   background: linear-gradient(180deg, var(--primary), var(--primary-dark)); }
 /* Menge senkrecht im Balken (von unten nach oben); passt sie nicht hinein, steht sie darüber (.out) */
 .mbar em { position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%) rotate(180deg); writing-mode: vertical-rl;
-  font-style: normal; font-size: 10.5px; font-weight: 600; white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; }
+  font-style: normal; font-size: 12px; font-weight: 650; white-space: nowrap; color: var(--on-primary); font-variant-numeric: tabular-nums; }
 .mbar em.out { bottom: calc(100% + 3px); color: var(--text-muted); font-weight: 400; }
 .mcol span { font-size: 11px; color: var(--text-muted); }
 .more { display: flex; justify-content: center; margin-top: 12px; }
@@ -681,3 +662,30 @@ button.wl-title { font-weight: 600; font-size: 16px; background: none; border: 0
   .wl-rel small { display: none; }
   .wl-big { font-size: 24px; }
 }
+
+/* --- Abmelden abgesetzt, damit man es nicht statt „SFDL hinzufügen“ trifft --- */
+.top-act #b-logout { margin-left: 14px; position: relative; }
+.top-act #b-logout::before { content: ""; position: absolute; left: -9px; top: 6px; bottom: 6px; border-left: 1px solid var(--line); }
+
+/* --- Touch: Fingerziele Richtung 44 px (nur wo es einen groben Zeiger gibt) --- */
+@media (pointer: coarse) {
+  button.icon, .btn.icon { min-width: 44px; min-height: 44px; }
+  .tog { width: 44px; height: 44px; margin-left: -12px; }
+  select.catsel { min-height: 32px; font-size: 12px; padding-top: 6px; padding-bottom: 6px; }
+  button.kind, .kind, .plex { min-height: 28px; display: inline-flex; align-items: center; }
+  .job-actions button { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 760px) {
+  select.catsel { min-height: 32px; }
+  .top-act #b-logout { margin-left: 18px; }
+}
+
+/* --- Weniger Bewegung --- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* --- Rechtlicher Hinweis (TMDB) eingeklappt --- */
+details.legal { margin-top: 4px; }
+details.legal > summary { cursor: pointer; font-size: 12px; color: var(--text-muted); }
+details.legal > small { display: block; margin-top: 4px; }

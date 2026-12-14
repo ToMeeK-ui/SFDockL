@@ -33,6 +33,10 @@ Nur für Tests (nicht im Programm enthalten):
 |---|---|---|
 | github.com/fclairamb/ftpserverlib | FTP-Testserver | MIT |
 
+## Im Container-Image
+
+Das Image basiert auf `gcr.io/distroless/static-debian13:debug-nonroot`. Es enthält neben dem Programm busybox (GPL-2.0, Quelltext und Lizenz unter busybox.net) als Shell zur Fehlersuche. SFDockL selbst nutzt busybox nicht und linkt keinen Code daraus.
+
 ## Symbole
 
 Die Symbole der Einstellungsgruppen (Downloads, Nachbearbeitung, Dienste, System) stammen aus

@@ -514,6 +514,10 @@ func (s *Server) patchJob(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusUnprocessableEntity, "name_long")
 		return
 	}
+	if in.Uploader != nil && utf8.RuneCountInString(*in.Uploader) > 200 {
+		fail(w, http.StatusUnprocessableEntity, "uploader_long")
+		return
+	}
 	if in.Target != nil && *in.Target != "" && !filepath.IsAbs(*in.Target) {
 		fail(w, http.StatusUnprocessableEntity, "target_abs")
 		return

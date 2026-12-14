@@ -64,7 +64,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 ### Operation
 - One container, one file as the database (SQLite), updated automatically at start
 - Ready-made image for **amd64 and arm64**: `ghcr.io/<owner>/sfdockl`
-- Runs without root, with a read-only file system, without a shell (distroless), with a built-in health check
+- Runs without root, with a read-only file system, on a minimal distroless base with a small shell (busybox) for troubleshooting, with a built-in health check
 
 ## Quick start
 
