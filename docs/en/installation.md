@@ -379,7 +379,7 @@ If the host cannot reach the Go modules, first run `cd backend && go mod vendor`
 
 4. Start the project, right away open `http://<nas>:3001`, create your account.
 
-Tip: share the watch folder `sfdl` as a network drive. An SFDL file you drag into it from your PC starts within ten seconds.
+Tip: share the watch folder `sfdl` as a network drive. An SFDL file you drag into it from your PC starts within about 20 seconds.
 Processed files move to `sfdl/done`, unreadable ones to `sfdl/failed` (set up in German: `sfdl/erledigt` and `sfdl/fehler`).
 
 Continue with the [user guide](user-guide.md).

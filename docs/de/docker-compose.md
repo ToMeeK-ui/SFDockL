@@ -377,7 +377,7 @@ Hat der Host keinen Zugriff auf die Go-Module, vorher auf einem Rechner mit Go `
 
 4. Projekt starten, gleich `http://<nas>:3001` öffnen, Zugang anlegen.
 
-Tipp: Den Eingangsordner `sfdl` kannst du als Netzlaufwerk freigeben. Eine SFDL, die du vom PC hineinziehst, startet nach spätestens zehn Sekunden.
+Tipp: Den Eingangsordner `sfdl` kannst du als Netzlaufwerk freigeben. Eine SFDL, die du vom PC hineinziehst, startet nach spätestens etwa 20 Sekunden.
 Eingelesene Dateien wandern nach `sfdl/erledigt`, unlesbare nach `sfdl/fehler` (auf Englisch eingerichtet: `sfdl/done` und `sfdl/failed`).
 
 Weiter geht es im [Benutzerhandbuch](handbuch.md).
