@@ -74,4 +74,26 @@ func TestUploadersRemembered(t *testing.T) {
 	if err != nil || !slices.Equal(got, []string{"ANNA", "Bernd"}) {
 		t.Fatalf("gemerkt: %q, %v", got, err)
 	}
+	// Entfernen: Der Job behält seinen Uploader, bei erneuter Nutzung ist der Name wieder da.
+	j, err = st.CreateJob(ctx, NewJob{Name: "c", Uploader: "Bernd"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"bernd", "gibt es nicht", ""} {
+		if err := st.ForgetUploader(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, _ := st.Uploaders(ctx); !slices.Equal(got, []string{"ANNA"}) {
+		t.Fatalf("nach dem Entfernen: %q", got)
+	}
+	if k, err := st.Job(ctx, j.ID); err != nil || k.Uploader != "Bernd" {
+		t.Fatalf("Job verändert: %+v, %v", k, err)
+	}
+	if err := st.SetUploader(ctx, j.ID, "Bernd"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.Uploaders(ctx); !slices.Contains(got, "Bernd") {
+		t.Fatalf("nicht wieder da: %q", got)
+	}
 }

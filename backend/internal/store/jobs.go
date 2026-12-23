@@ -413,6 +413,13 @@ func (s *Store) Uploaders(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
+// ForgetUploader nimmt einen Namen aus der Auswahl. Jobs behalten ihren Uploader, und wird der Name wieder benutzt,
+// steht er auch wieder in der Liste.
+func (s *Store) ForgetUploader(ctx context.Context, name string) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM uploader WHERE name=?", name)
+	return err
+}
+
 // SaveProgress schreibt nur den Fortschritt (für den Sekundentakt, ohne andere Felder zu überschreiben).
 func (s *Store) SaveProgress(ctx context.Context, id, bytesDone int64, filesDone int) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE job SET bytes_done=?,files_done=? WHERE id=?", bytesDone, filesDone, id)

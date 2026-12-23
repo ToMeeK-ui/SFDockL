@@ -184,6 +184,7 @@ Ein Job hat unter anderem diese Felder:
 | `POST /jobs/{id}/cancel` | control | abbrechen |
 | `GET /jobs/{id}/files` | control | die Dateiliste |
 | `GET /uploaders` | control | bekannte Uploader-Namen als Liste, zuletzt genutzte zuerst |
+| `DELETE /uploaders?name=` | control | Namen aus dieser Liste nehmen; Downloads behalten ihren Uploader |
 | `GET /jobs/{id}/speedreport` | control | `{text, short, short_ref}` in der Sprache des Berichts; mit `?download=1` als Textdatei |
 | `POST /jobs/{id}/sort` | control | Job in `review` einsortieren: `{"category": "Movies"}` (leer = normales Ziel), optional `"tmdb": "movie:603"` oder `"none"` |
 | `POST /jobs/{id}/kind` | control | Film oder Serie von Hand: `{"kind": "movie"}`, `"tv"` oder `""` (wieder erkennen) |

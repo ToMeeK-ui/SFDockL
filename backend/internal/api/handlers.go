@@ -225,6 +225,15 @@ func (s *Server) uploaders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// forgetUploader nimmt den Namen aus ?name= aus der Auswahl. Als Parameter, weil Namen auch „/“ enthalten dürfen.
+func (s *Server) forgetUploader(w http.ResponseWriter, r *http.Request) {
+	if err := s.st.ForgetUploader(r.Context(), r.URL.Query().Get("name")); err != nil {
+		s.storeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 	f, ok := historyFilter(w, r)
 	if !ok {

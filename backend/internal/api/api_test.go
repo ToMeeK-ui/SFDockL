@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -371,6 +372,22 @@ func TestUploaders(t *testing.T) {
 	var names []string
 	if code := c.do("GET", "/api/v1/uploaders", nil, &names); code != 200 || len(names) != 1 || names[0] != "Berta" {
 		t.Fatalf("Auswahl: %d %q", code, names)
+	}
+	if code := c.do("PATCH", fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]string{"uploader": "A/B & Ö?"}, nil); code != 200 {
+		t.Fatalf("ändern: %d", code)
+	}
+	del := "/api/v1/uploaders?name=" + url.QueryEscape("A/B & Ö?")
+	if code := c.do("DELETE", del, nil, nil); code != 204 {
+		t.Fatalf("entfernen: %d", code)
+	}
+	if c.do("GET", "/api/v1/uploaders", nil, &names); len(names) != 1 || names[0] != "Berta" {
+		t.Fatalf("nach dem Entfernen: %q", names)
+	}
+	if k, err := st.Job(context.Background(), j.ID); err != nil || k.Uploader != "A/B & Ö?" {
+		t.Fatalf("Job verändert: %+v %v", k, err)
+	}
+	if code := (&client{t: t, base: c.base, hc: http.DefaultClient}).do("DELETE", del, nil, nil); code != 401 {
+		t.Fatalf("entfernen ohne Anmeldung: %d", code)
 	}
 }
 

@@ -308,8 +308,9 @@ export const comboField = ({ id, name, label, value = "", placeholder = "", maxl
 
 /** combo belebt ein comboField. load() liefert die Vorschläge (einmal, beim ersten Öffnen).
  *  Tippen filtert, der Pfeil-Knopf und ↓ zeigen alle; Enter übernimmt, Esc schließt nur die Liste.
+ *  remove(name) nimmt einen Namen dauerhaft aus der Liste: × am Eintrag oder Entf auf dem gewählten Eintrag.
  *  Eine Auswahl löst „input“ aus. state()/restore() retten die offene Liste über ein Neuzeichnen. */
-export function combo(wrap, load) {
+export function combo(wrap, load, remove) {
   const inp = wrap.querySelector("input"), btn = wrap.querySelector("button"), list = wrap.querySelector(".pick");
   let names = null, shown = [], active = -1, all = false;
   const isOpen = () => !list.hidden;
@@ -338,7 +339,7 @@ export function combo(wrap, load) {
     shown = all || !q ? names : names.filter((n) => n.toLowerCase().includes(q));
     if (!shown.length && !all) return close();
     list.innerHTML = shown.length
-      ? shown.map((n, i) => `<div role="option" id="${list.id}-${i}" data-i="${i}" class="${n.toLowerCase() === q ? "sel" : ""}" aria-selected="${n.toLowerCase() === q}">${esc(n)}</div>`).join("")
+      ? shown.map((n, i) => `<div role="option" id="${list.id}-${i}" data-i="${i}" class="${n.toLowerCase() === q ? "sel" : ""}" aria-selected="${n.toLowerCase() === q}"><span>${esc(n)}</span><i class="del" title="${esc(t("combo.remove"))}">${str(icon("x"))}</i></div>`).join("")
       : `<div class="none">${esc(t("combo.none"))}</div>`;
     list.hidden = false;
     inp.setAttribute("aria-expanded", "true");
@@ -350,6 +351,17 @@ export function combo(wrap, load) {
     close();
     inp.dispatchEvent(new Event("input", { bubbles: true }));
   };
+  const drop = async (i) => {
+    const name = shown[i], at = active;
+    try { await remove(name); } catch (e) { return fail(e); }
+    names = names.filter((n) => n !== name);
+    toast(t("combo.removed", { name }));
+    if (!wrap.isConnected || !isOpen()) return;
+    const y = list.scrollTop;
+    await open(all);
+    list.scrollTop = y;
+    if (at >= 0) mark(at);
+  };
   // Eine Auswahl löst selbst „input“ aus (isTrusted = false) und soll die Liste nicht wieder öffnen.
   inp.addEventListener("input", (e) => { if (e.isTrusted) open(false); });
   btn.addEventListener("click", () => {
@@ -358,7 +370,7 @@ export function combo(wrap, load) {
     open(true);
   });
   list.addEventListener("mousedown", (e) => e.preventDefault()); // Fokus bleibt auf dem Feld
-  list.addEventListener("click", (e) => { const it = e.target.closest("[data-i]"); if (it) choose(+it.dataset.i); });
+  list.addEventListener("click", (e) => { const it = e.target.closest("[data-i]"); if (it) (e.target.closest(".del") ? drop : choose)(+it.dataset.i); });
   wrap.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
   wrap.addEventListener("keydown", async (e) => {
     if (e.isComposing) return;
@@ -369,6 +381,9 @@ export function combo(wrap, load) {
     } else if (e.key === "Enter" && isOpen() && active >= 0) {
       e.preventDefault();
       choose(active);
+    } else if (e.key === "Delete" && isOpen() && active >= 0) {
+      e.preventDefault();
+      drop(active);
     } else if (e.key === "Escape" && isOpen()) {
       e.preventDefault();
       e.stopPropagation();

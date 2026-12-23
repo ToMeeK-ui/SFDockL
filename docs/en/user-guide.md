@@ -133,7 +133,7 @@ A click on the name opens the details.
 | Field | Meaning |
 |---|---|
 | Name | name of the target folder |
-| Uploader | the uploader from the SFDL. You can enter or change it even while the download is running. It counts for sorting and appears in the speedreport. SFDockL remembers new names; the arrow in the field shows all known ones. |
+| Uploader | the uploader from the SFDL. You can enter or change it even while the download is running. It counts for sorting and appears in the speedreport. SFDockL remembers new names; the arrow in the field shows all known ones. With × (or Del) you remove a name from the list; downloads and learned rules stay as they are. |
 | Category | the category for sorting, also searchable in the history |
 | Priority | Very high to Very low. Higher priority starts first, with equal priority the order of the list counts. |
 | Own target | a different target folder just for this download, e.g. `/movies`. Empty = default target or the category's target. The folder must be mounted into the container. |

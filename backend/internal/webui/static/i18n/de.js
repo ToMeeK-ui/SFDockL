@@ -141,6 +141,8 @@ export default {
   "sheet.uploader_ph": "Name des Uploaders",
   "sheet.uploader_saved": "Uploader gespeichert, Bericht aktualisiert",
   "combo.show": "Bekannte Namen anzeigen",
+  "combo.remove": "Aus der Liste entfernen (Entf)",
+  "combo.removed": "„{name}“ aus der Liste entfernt",
   "combo.none": "Noch keine Namen gespeichert",
   "sheet.description": "Beschreibung",
   "sheet.created": "Angelegt",

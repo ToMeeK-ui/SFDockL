@@ -104,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/v1/queue/{action}", s.require(ctl, s.queueAction))
 	mux.HandleFunc("PUT /api/v1/queue/order", s.require(ctl, s.queueOrder))
 	mux.HandleFunc("GET /api/v1/uploaders", s.require(ctl, s.uploaders))
+	mux.HandleFunc("DELETE /api/v1/uploaders", s.require(ctl, s.forgetUploader))
 	mux.HandleFunc("GET /api/v1/history", s.require(ctl, s.history))
 	mux.HandleFunc("GET /api/v1/history/stats", s.require(ctl, s.historyStats))
 	mux.HandleFunc("GET /api/v1/watchlist", s.require(ctl, s.watchList))

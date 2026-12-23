@@ -1224,7 +1224,7 @@ async function fillSheet(id) {
   const log = $("#log", s.el);
   log.scrollTop = log.scrollHeight;
   applyDraft(s.el, draft);
-  s.combo = combo($(".combo", s.el), () => api("GET", "/uploaders"));
+  s.combo = combo($(".combo", s.el), () => api("GET", "/uploaders"), (n) => api("DELETE", `/uploaders?name=${encodeURIComponent(n)}`));
   if (f || !s.focused) {
     const el = (again && $(again, s.el)) || $("#sheet-nm", s.el);
     el.focus({ preventScroll: !!f });

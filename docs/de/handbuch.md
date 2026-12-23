@@ -135,7 +135,7 @@ Ein Klick auf den Namen öffnet die Details.
 | Feld | Bedeutung |
 |---|---|
 | Name | Name des Zielordners |
-| Uploader | der Uploader aus der SFDL. Du kannst ihn auch während des Downloads eintragen oder ändern. Er zählt fürs Einsortieren und steht im Speedreport. Neue Namen merkt sich SFDockL; der Pfeil im Feld zeigt alle bekannten. |
+| Uploader | der Uploader aus der SFDL. Du kannst ihn auch während des Downloads eintragen oder ändern. Er zählt fürs Einsortieren und steht im Speedreport. Neue Namen merkt sich SFDockL; der Pfeil im Feld zeigt alle bekannten. Mit × (oder Entf) nimmst du einen Namen aus der Liste; Downloads und gelernte Regeln bleiben, wie sie sind. |
 | Kategorie | die Kategorie fürs Einsortieren, auch im Verlauf durchsuchbar |
 | Priorität | Sehr hoch bis Sehr niedrig. Höhere Priorität startet zuerst, bei gleicher Priorität zählt die Reihenfolge der Liste. |
 | Eigenes Ziel | anderer Zielordner nur für diesen Download, z. B. `/filme`. Leer = Standard-Ziel oder Ziel der Kategorie. Der Ordner muss im Container eingebunden sein. |

@@ -650,9 +650,14 @@ select.catsel[aria-expanded] { border-color: var(--primary); }
 .combo-in button.icon svg { transform: rotate(90deg); }
 .combo .pick { position: absolute; z-index: 3; top: calc(100% + 4px); left: 0; right: 0; max-height: 240px; font-size: 14px; background: var(--bg); }
 .combo .pick > div { padding-top: 8px; padding-bottom: 8px; flex: none; overflow: hidden; text-overflow: ellipsis; }
+.combo .pick > div[data-i] { display: flex; align-items: center; gap: 8px; }
+.combo .pick > div > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.combo .pick .del { flex: none; display: flex; padding: 6px; margin: -6px -4px -6px 0; border-radius: 8px; color: var(--text-muted); }
+.combo .pick .del:hover { color: var(--bad); background: rgb(127 127 127 / .18); }
+.combo .pick .del svg { width: 14px; height: 14px; }
 .combo .pick > div.none { cursor: default; }
 .create section:has(.combo .pick:not([hidden])) { position: relative; z-index: 2; } /* Liste über der nächsten Karte */
-@media (pointer: coarse) { .combo .pick > div { padding-top: 12px; padding-bottom: 12px; } }
+@media (pointer: coarse) { .combo .pick > div { padding-top: 12px; padding-bottom: 12px; } .combo .pick .del { padding: 15px; margin: -12px -10px -12px 0; } }
 .plex.have { color: var(--warn); }
 .plex.better { color: var(--ok); }
 .scene.ok { color: var(--ok); }

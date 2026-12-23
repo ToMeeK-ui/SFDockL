@@ -271,7 +271,7 @@ function drawOut() {
         <button type="button" class="primary" data-go="queue" ${ready ? "" : "disabled"}>${icon("list")} ${t("cr.queue")}</button></div>
     </form>`);
   const f = $("#cr-of");
-  combo($(".combo", f), () => api("GET", "/uploaders"));
+  combo($(".combo", f), () => api("GET", "/uploaders"), (n) => api("DELETE", `/uploaders?name=${encodeURIComponent(n)}`));
   f.oninput = () => {
     o.description = f.description.value.trim();
     o.uploader = f.uploader.value.trim();
