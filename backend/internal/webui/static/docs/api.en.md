@@ -83,6 +83,8 @@ Common codes for actions on jobs and settings:
 | `not_found` | 404 | the job, password, key or connection does not exist |
 | `state` | 409 | the job is in the wrong state for this action (e.g. `sort` for a job that is not waiting under “To review”) |
 | `moving` | 409 | the job is being moved in the background right now, please wait |
+| `rescene_busy` | 409 | the original RARs of this job are being restored right now |
+| `rescene_not` | 409 | there is no original to restore here (see `GET /jobs/{id}/rescene`) |
 | `resort_gone` | 409 | the finished files are no longer in their old place |
 | `resort_multi` | 409 | the job has several targets and cannot be moved as a whole |
 | `unknown_category` | 400 | this category does not exist |
@@ -140,9 +142,9 @@ For a single file, the HTTP status matches the result. For several files it is a
 | `already_loaded` | 409 | a download with this name has already finished |
 | `no_password` | 422 | none of the saved SFDL passwords fits |
 | `invalid` | 422 | not a valid SFDL file |
-| `too_large` | 413 | larger than **Security → Largest SFDL** |
+| `too_large` | 413 | larger than **Security → Largest SFDL file** |
 
-Whether `duplicate` and `already_loaded` are rejected, only warned about or allowed is set under **Settings → Downloads**. With “warn only”, the note is in `warning`.
+Whether `duplicate` and `already_loaded` are rejected, only warned about or allowed is set under **Settings → Downloads → Download and verify**. With “warn only”, the note is in `warning`.
 
 For scripts, the [watch folder](user-guide.md#adding-sfdl-files) is often even simpler: drop the file in, done.
 
@@ -157,7 +159,7 @@ A job has these fields, among others:
 | `step` | while `running`: `index`, `download`, `verify`, `extract`, `cleanup`, `move` |
 | `priority` | higher goes first |
 | `category`, `cat_manual` | category, decides the target folder; `cat_manual` = set by hand |
-| `uploader`, `source` | uploader from the SFDL; where it came from (`upload`, `paste`, `watch`, `api`, `create`) |
+| `uploader`, `source` | uploader from the SFDL or entered by hand; where it came from (`upload`, `paste`, `watch`, `api`, `create`) |
 | `xrel`, `tmdb`, `meta` | what sorting found out: xREL answer, TMDB candidates and choice; `meta` holds `kind` (movie/series set by hand), `nfo_imdb` (IMDb ID from the NFO), `plex` (Plex check) and `pick` (paused after listing, waiting for the file choice; `POST /jobs/{id}/resume` starts it) |
 | `bytes_total`, `bytes_done` | size and progress in bytes |
 | `files_total`, `files_done` | number of files |
@@ -166,13 +168,14 @@ A job has these fields, among others:
 | `attempts`, `next_try` | attempts so far and time of the next one |
 | `target` | target folder inside the container |
 | `moving`, `mv_done`, `mv_total`, `mv_speed` | only while re-sorting in the background: bytes moved and in total, bytes per second |
+| `rescene` | only while the original RARs are being restored: `{phase, done, total, speed, eta}`, `phase` is `wait`, `search` or `build`. The last result is in `meta.rescene` |
 | `created`, `started`, `finished` | timestamps (RFC 3339) |
 
 | Method and path | Permission | Effect |
 | --- | --- | --- |
 | `GET /jobs` | control | the queue in its order |
 | `GET /jobs/{id}` | control | `{job, files, logs}`, for finished jobs also `speedreport` |
-| `PATCH /jobs/{id}` | control | change, all fields optional: `{"name", "category", "priority", "target", "files": {"<file ID>": true}}` |
+| `PATCH /jobs/{id}` | control | change, all fields optional: `{"name", "uploader", "category", "priority", "target", "files": {"<file ID>": true}}` |
 | `DELETE /jobs/{id}` | control | remove; with `?files=1` also the partly downloaded files. Finished targets always stay. |
 | `POST /jobs/{id}/pause` | control | pause |
 | `POST /jobs/{id}/resume` | control | resume |
@@ -180,11 +183,15 @@ A job has these fields, among others:
 | `POST /jobs/{id}/accept` | control | after a checksum error, extract and sort in without a new check |
 | `POST /jobs/{id}/cancel` | control | cancel |
 | `GET /jobs/{id}/files` | control | the file list |
+| `GET /uploaders` | control | known uploader names as a list, last used first |
 | `GET /jobs/{id}/speedreport` | control | `{text, short, short_ref}` in the language of the report; with `?download=1` as a text file |
 | `POST /jobs/{id}/sort` | control | sort a job in `review`: `{"category": "Movies"}` (empty = normal target), optionally `"tmdb": "movie:603"` or `"none"` |
 | `POST /jobs/{id}/kind` | control | movie or series by hand: `{"kind": "movie"}`, `"tv"` or `""` (detect again) |
 | `GET /jobs/{id}/resort?category=…` | control | what re-sorting would do: `{target, same, copy, size}` |
 | `POST /jobs/{id}/resort` | control | re-sort a finished job: `{"category": "…"}`. `200` when renamed, `202` when it is copied in the background (end: event `moved`) |
+| `GET /jobs/{id}/rescene` | control | whether original RARs could be restored: `{possible, file, size}`. Doesn't ask srrDB |
+| `POST /jobs/{id}/rescene` | control | restore the original RARs in the background: `{"delete_video": false}`. Answers `202`, end: event `rescene`. With `true` the video file is deleted once all parts are verified |
+| `DELETE /jobs/{id}/rescene` | control | cancel restoring |
 
 Example: the queue as a list with `jq`:
 
@@ -247,6 +254,7 @@ The average speed over the whole download time is `dl_bytes / (dl_ms / 1000)` in
 | `stats` | `{speed, running, paused}` |
 | `log` | new entry in a job's log |
 | `moved` | re-sorting in the background is finished: `{id, name, ok, category, target, error}` |
+| `rescene` | restoring the original RARs has ended: `{id, name, ok, state, dir}` |
 
 Every 25 seconds a comment `: ping` is sent so that proxies do not close the connection.
 
@@ -268,6 +276,11 @@ These paths do not work with an API key:
 | `POST /settings/import` | load such a file; missing fields and empty secrets keep their stored value |
 | `POST /categories/preview` | the `sort` part of the settings as a draft: how the last 20 finished downloads would be sorted |
 | `POST /jobs/{id}/learn` | “Use as rule”: remember the job's uploader for its category |
+| `GET /jobs/{id}/play` | videos that can be watched right now: `{videos: [{id, name, size, sample}]}` |
+| `GET /jobs/{id}/play/{video}` | `{name, convert, duration, mime, video, audio}`; tracks with `index`, `codec` and `codecs` (identifier for the browser). `convert` is `false` if ffmpeg is missing. |
+| `GET /jobs/{id}/play/{video}/file` | the unchanged file, supports `Range` |
+| `GET /jobs/{id}/play/{video}/seek?t=73` | `{start}`: key frame at which the stream for this second begins |
+| `GET /jobs/{id}/play/{video}/stream?t=70&audio=1` | live MP4 with the unchanged picture and AAC audio. `t` is the `start` value from `seek`, `audio` the `index` of the audio track. At most two at a time, otherwise `429`. |
 | `GET`, `POST /passwords` | list and add SFDL passwords: `{"value", "note"}` |
 | `PUT`, `DELETE /passwords/{id}` | change (without `value` only the note) and delete |
 | `PUT /passwords/order` | order `{"ids": [...]}` |

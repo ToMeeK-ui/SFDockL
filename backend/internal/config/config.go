@@ -131,6 +131,7 @@ type Downloads struct {
 	AlreadyLoaded  string `json:"already_loaded"`      // gleicher Name schon fertig: warn, skip, allow
 	StartPaused    bool   `json:"start_paused"`        // neue Jobs angehalten anlegen
 	PickFiles      bool   `json:"pick_files"`          // erst nur die Dateiliste holen, dann anhalten (Dateien wählen)
+	Preview        bool   `json:"preview"`             // Videos im Browser ansehen, dafür Samples zuerst laden
 	DeleteOnCancel bool   `json:"delete_on_cancel"`    // Teildateien beim Abbrechen löschen
 	SpaceCheck     bool   `json:"space_check"`         // vor dem Laden freien Platz prüfen
 	MinFreeMB      int    `json:"min_free_mb"`         // so viel muss danach noch frei bleiben
@@ -299,7 +300,7 @@ func Defaults() Settings {
 		General: General{Language: "auto", Theme: "auto", Units: "decimal", Notify: true},
 		Paths:   Paths{Watch: "/sfdl", WatchEnabled: true, WatchInterval: 10, WatchDone: "move", WatchDirs: i18n.DE, Work: "/downloads/.sfdockl", Target: "/downloads", WorkCleanDays: 7},
 		Downloads: Downloads{MaxJobs: 2, MaxConnTotal: 6, MaxConnPerJob: 3, RespectSFDL: true,
-			Existing: "resume", DuplicateSFDL: "skip", AlreadyLoaded: "warn", SpaceCheck: true, MinFreeMB: 1024},
+			Existing: "resume", DuplicateSFDL: "skip", AlreadyLoaded: "warn", Preview: true, SpaceCheck: true, MinFreeMB: 1024},
 		Verify: Verify{Enabled: true, Retries: 2, SrrDB: true, SrrDBRestore: true},
 		Connection: Connection{TimeoutSec: 20, StallSec: 60, RetryMax: 10, RetryPauseSec: 30, RetryPauseMaxSec: 900, ServerFullSec: 120,
 			AutoRetry: true, AutoRetryMin: 30, AutoRetryMax: 3},

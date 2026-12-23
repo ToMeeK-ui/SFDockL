@@ -246,6 +246,17 @@ CREATE TABLE watch_release (
 );
 CREATE INDEX watch_release_show ON watch_release(show_id);
 `,
+	// 11: Bekannte Uploader für die Auswahl. Bleiben erhalten, auch wenn ihre Jobs gelöscht werden.
+	`
+CREATE TABLE uploader (
+	name TEXT PRIMARY KEY COLLATE NOCASE,
+	used INTEGER NOT NULL DEFAULT 0 -- zuletzt genutzt
+);
+INSERT INTO uploader(name, used)
+	SELECT trim(uploader), MAX(created) FROM job
+	WHERE trim(uploader) <> '' AND length(trim(uploader)) <= 200
+	GROUP BY trim(uploader) COLLATE NOCASE;
+`,
 }
 
 func (s *Store) migrate(ctx context.Context) error {

@@ -215,6 +215,16 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+// uploaders liefert die bekannten Uploader-Namen für die Auswahl.
+func (s *Server) uploaders(w http.ResponseWriter, r *http.Request) {
+	list, err := s.st.Uploaders(r.Context())
+	if err != nil {
+		s.storeErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
 func (s *Server) history(w http.ResponseWriter, r *http.Request) {
 	f, ok := historyFilter(w, r)
 	if !ok {

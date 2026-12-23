@@ -22,12 +22,12 @@ Die vollständige Geschichte steht unter **Details → Protokoll**.
 
 ![Fehler im Verlauf](../bilder/en/failed.png)
 
-Manche Fehler gehen von selbst vorbei. Dann wartet der Download (Status **Neuer Versuch …**) und versucht es später wieder. Wie oft und wie lange, stellst du unter **Einstellungen → Downloads → Verbindung** ein:
+Manche Fehler gehen von selbst vorbei. Dann wartet der Download (Status **Neuer Versuch …**) und versucht es später wieder. Wie oft und wie lange, stellst du unter **Einstellungen → Downloads → Verbindung und Tempo** ein:
 die erste Pause verdoppelt sich mit jedem Versuch bis zur längsten Pause.
 
 | Meldung | Neuer Versuch | Was tun |
 | --- | --- | --- |
-| **Server voll** | ja, alle 120 s | Nichts. Der Server nimmt gerade keine weiteren Benutzer an. Mit „Versuche je Download“ = 0 wartet SFDockL unbegrenzt. Die Pause steht unter „Erweitert“ bei „Pause bei vollem Server“. |
+| **Server voll** | ja, alle 120 s | Nichts. Der Server nimmt gerade keine weiteren Benutzer an. Mit „Versuche, bevor ein Download fehlschlägt“ = 0 wartet SFDockL unbegrenzt. Die Pause steht unter „Erweitert“ bei „Pause bei vollem Server“. |
 | **Verbindung unterbrochen** | ja | Meist kurz weg. Kommt es dauernd vor: weniger Verbindungen je Download, „Zeitlimit“ höher, bei FTPS „EPSV abschalten“ versuchen. |
 | **Download hängt** | ja | Der Server schickt keine Daten mehr. Die Verbindung wird neu aufgebaut, nach „Hängt nach“ Sekunden. |
 | **Fehler auf dem Server** | ja | Sonstige Antwort des Servers. Hält es an, ist der Server gerade gestört. |
@@ -60,9 +60,9 @@ Manche SFDL lehnt SFDockL schon beim Hinzufügen ab, dann erscheint sie gar nich
 | ist keine gültige SFDL | Das ist keine SFDL oder sie ist beschädigt. |
 | ist schon in der Liste | Genau diese Datei steht schon in der Warteschlange oder im Verlauf. |
 | wurde schon einmal geladen | Im Verlauf gibt es einen fertigen Download mit diesem Namen. |
-| ist zu groß | Größer als **Einstellungen → System → Sicherheit → Größte SFDL**. |
+| ist zu groß | Größer als **Einstellungen → System → Sicherheit → Größte SFDL-Datei**. |
 
-Ob die beiden Doppel-Prüfungen ablehnen, nur warnen oder gar nichts sagen, stellst du unter **Einstellungen → Downloads → Downloads** ein, unter „Erweitert“ bei „Gleiche SFDL nochmal“ und „Schon einmal geladen“.
+Ob die beiden Doppel-Prüfungen ablehnen, nur warnen oder gar nichts sagen, stellst du unter **Einstellungen → Downloads → Laden und prüfen** ein, unter „Erweitert“ bei „Gleiche SFDL nochmal“ und „Schon einmal geladen“.
 
 Aus dem Eingangsordner landen Dateien ohne passendes Passwort und ungültige Dateien im Unterordner `fehler/` (bei Einrichtung auf Englisch `failed/`), der Grund steht im Protokoll. Sobald das Passwort eingetragen ist, legst du sie einfach wieder in den Eingangsordner.
 Doppelte überspringt SFDockL mit einem Hinweis im Protokoll und legt sie wie angenommene Dateien nach `erledigt/`.
@@ -160,14 +160,14 @@ So kommt seltener etwas auf „Zu prüfen“:
 
 - Unter **Einstellungen → Nachbearbeitung → Einsortieren** die Regeln der Kategorien ergänzen. Die **Vorschau** zeigt, wie die letzten fertigen Downloads mit den neuen Regeln einsortiert würden.
 - Nach dem Einsortieren von Hand **Regel übernehmen** wählen. Dann landen Downloads dieses Uploaders künftig immer in dieser Kategorie.
-- **xREL fragen** einschalten, falls es aus ist.
+- **Release-Infos von xREL holen** einschalten, falls es aus ist.
 - **Zu prüfen** auf **Nie** stellen. Dann geht ein Download ohne Kategorie ins normale Ziel.
 
 Mehr im [Handbuch → Zu prüfen](handbuch.md#zu-prüfen).
 
 ## Nur einen Teil einer SFDL laden
 
-Schalte **Einstellungen → Downloads → Erst nur die Dateiliste holen** ein. Jeder neue Download holt dann nur die Dateiliste und hält an. In den Details nimmst du das Häkchen bei allem weg, was du nicht willst, und klickst **Laden starten**. Mehr im [Handbuch → Dateien auswählen](handbuch.md#dateien-auswählen).
+Stell unter **Einstellungen → Downloads → Laden und prüfen → Neue Downloads** auf **Erst Dateien auswählen**. Jeder neue Download holt dann nur die Dateiliste und hält an. In den Details nimmst du das Häkchen bei allem weg, was du nicht willst, und klickst **Laden starten**. Mehr im [Handbuch → Dateien auswählen](handbuch.md#dateien-auswählen).
 
 ## Alles landet im Zielordner statt in den Kategorien
 

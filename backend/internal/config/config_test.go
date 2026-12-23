@@ -175,6 +175,14 @@ func TestUnmaskNewAddress(t *testing.T) {
 	if typed.Plex.Token != "neuer-token" {
 		t.Fatal("neu eingetragener Token muss bleiben")
 	}
+
+	// „Entfernen“ in der Oberfläche schickt ein leeres Feld: Der Wert muss weg sein, die anderen bleiben.
+	cleared := old.Masked()
+	cleared.Plex.Token = ""
+	cleared.Unmask(old)
+	if cleared.Plex.Token != "" || cleared.Notify.MQTTPassword != "mqtt-geheim" {
+		t.Fatalf("entfernt: %q %q", cleared.Plex.Token, cleared.Notify.MQTTPassword)
+	}
 }
 
 // Benennung je Kategorie: Vorlagen für Ordner und Datei.

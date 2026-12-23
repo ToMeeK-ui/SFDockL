@@ -94,6 +94,10 @@ func (m *Manager) process(ctx context.Context, j *store.Job, r *run) error {
 	if err := m.moveToTarget(ctx, j, s, r); err != nil {
 		return err
 	}
+	// Der Uploader kann während des Verschiebens nachgetragen worden sein.
+	if cur, err := m.st.Job(ctx, j.ID); err == nil {
+		j.Uploader = cur.Uploader
+	}
 	m.writeSpeedreport(j, s)
 	m.writeSFDLCopy(j, s)
 	m.writeNFO(ctx, j, s)
@@ -114,7 +118,7 @@ func (m *Manager) setStep(ctx context.Context, j *store.Job, r *run, step string
 
 func (m *Manager) refreshMeta(ctx context.Context, j *store.Job) {
 	if cur, err := m.st.Job(ctx, j.ID); err == nil {
-		j.Name, j.Category, j.CatManual, j.Priority, j.Position, j.Target, j.Meta = cur.Name, cur.Category, cur.CatManual, cur.Priority, cur.Position, cur.Target, cur.Meta
+		j.Name, j.Uploader, j.Category, j.CatManual, j.Priority, j.Position, j.Target, j.Meta = cur.Name, cur.Uploader, cur.Category, cur.CatManual, cur.Priority, cur.Position, cur.Target, cur.Meta
 	}
 }
 
@@ -472,6 +476,9 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 	dctx, dcancel := context.WithCancelCause(ctx)
 	defer dcancel(nil)
 
+	if s.Downloads.Preview {
+		sampleFirst(todo) // so lässt sich die Qualität schon früh ansehen
+	}
 	queue := make(chan *store.File, len(todo))
 	for _, f := range todo {
 		queue <- f

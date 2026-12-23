@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/secret"
 )
@@ -140,6 +141,9 @@ VALUES(?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM job),?,?,?,?,?,?,?,?,?,?)`
 		return nil, err
 	}
 	id, _ := res.LastInsertId()
+	if err := s.rememberUploader(ctx, n.Uploader); err != nil {
+		return nil, err
+	}
 	return s.Job(ctx, id)
 }
 
@@ -375,8 +379,38 @@ cat_manual=?,main_ext=?,xrel=?,auto_retries=?,tmdb=?,meta=? WHERE id=?`,
 // SetUploader schreibt nur den Uploader. SaveJob fasst die Spalte bewusst nicht an, damit ein laufender Job
 // einen nachgetragenen Wert nicht mit seinem Stand von vorher überschreibt.
 func (s *Store) SetUploader(ctx context.Context, id int64, uploader string) error {
-	_, err := s.db.ExecContext(ctx, "UPDATE job SET uploader=? WHERE id=?", uploader, id)
+	if _, err := s.db.ExecContext(ctx, "UPDATE job SET uploader=? WHERE id=?", uploader, id); err != nil {
+		return err
+	}
+	return s.rememberUploader(ctx, uploader)
+}
+
+// rememberUploader merkt einen Namen für die Auswahl. Groß-/Kleinschreibung zählt nicht, die letzte Schreibweise gilt.
+func (s *Store) rememberUploader(ctx context.Context, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 200 {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, "INSERT INTO uploader(name,used) VALUES(?,?) ON CONFLICT(name) DO UPDATE SET name=excluded.name, used=excluded.used", name, now())
 	return err
+}
+
+// Uploaders liefert die bekannten Namen, zuletzt genutzte zuerst.
+func (s *Store) Uploaders(ctx context.Context) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT name FROM uploader ORDER BY used DESC, name")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var n string
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
 }
 
 // SaveProgress schreibt nur den Fortschritt (für den Sekundentakt, ohne andere Felder zu überschreiben).

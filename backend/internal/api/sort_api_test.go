@@ -92,6 +92,16 @@ func TestResortAndLearn(t *testing.T) {
 	if code := c.do("GET", fmt.Sprintf("/api/v1/jobs/%d/resort?category=Serien", j.ID), nil, &e); code != 409 || e["code"] != "resort_gone" {
 		t.Fatalf("Plan, fehlende Dateien: %d %v", code, e)
 	}
+	// Original wiederherstellen: ohne Videodatei nicht angeboten, nichts abzubrechen.
+	if code := c.do("GET", fmt.Sprintf("/api/v1/jobs/%d/rescene", j.ID), nil, &e); code != 200 || e["possible"] != false {
+		t.Fatalf("Wiederherstellen, Plan: %d %v", code, e)
+	}
+	if code := c.do("POST", fmt.Sprintf("/api/v1/jobs/%d/rescene", j.ID), map[string]bool{"delete_video": false}, &e); code != 409 || e["code"] != "rescene_not" {
+		t.Fatalf("Wiederherstellen: %d %v", code, e)
+	}
+	if code := c.do("DELETE", fmt.Sprintf("/api/v1/jobs/%d/rescene", j.ID), nil, &e); code != 409 || e["code"] != "state" {
+		t.Fatalf("Wiederherstellen abbrechen: %d %v", code, e)
+	}
 	// Dateien wieder da: Plan nennt das neue Ziel, Verschieben geht sofort (gleiches Laufwerk).
 	if err := os.MkdirAll(j.Target, 0o755); err != nil {
 		t.Fatal(err)

@@ -3,7 +3,8 @@
 // Package srrdb fragt die öffentliche API von srrDB (https://www.srrdb.com) nach den Dateien
 // eines Scene-Releases: Name, Größe und CRC32 jeder Datei (RAR-Teile, NFO, SFV, Sample) und
 // der Dateien im Archiv. Damit lässt sich ein Download prüfen, ohne ihn zu entpacken.
-// An srrDB geht nur der Release-Name, nie Server, Zugangsdaten oder Pfade.
+// An srrDB geht nur der Release-Name oder (beim Wiederherstellen des Originals) die CRC32 einer Datei, nie Server,
+// Zugangsdaten oder Pfade.
 package srrdb
 
 import (
@@ -25,6 +26,7 @@ import (
 const (
 	API      = "https://api.srrdb.com/v1"
 	Download = "https://www.srrdb.com/download/file"
+	SRR      = "https://www.srrdb.com/download/srr"
 )
 
 // ErrName: Der Name taugt nicht als Release-Name (Leerzeichen, Schrägstrich …).
@@ -32,6 +34,9 @@ var ErrName = errors.New("srrdb: not a release name")
 
 // ErrLimited: srrDB bremst (HTTP 429/503), später erneut versuchen.
 var ErrLimited = errors.New("srrdb: rate limited, try again later")
+
+// ErrNotStored: srrDB hat zu diesem Release keine SRR-Datei.
+var ErrNotStored = errors.New("srrdb: no SRR file stored")
 
 // File ist eine Datei des Releases. Name relativ zum Release-Ordner mit „/“, CRC groß in Hex.
 type File struct {
@@ -146,6 +151,58 @@ func (c *Client) Fetch(ctx context.Context, release, name string) ([]byte, error
 		return nil, fmt.Errorf("srrdb: %s not stored", name)
 	}
 	return body, nil
+}
+
+// maxSRR begrenzt die SRR-Datei. Üblich sind 10 bis 200 KB, mit mitgelieferten Bildern einige MB.
+const maxSRR = 32 << 20
+
+// FetchSRR lädt die SRR-Datei eines Releases (alles aus den RAR-Teilen außer den gepackten Daten).
+func (c *Client) FetchSRR(ctx context.Context, release string) ([]byte, error) {
+	if !ValidName(release) {
+		return nil, ErrName
+	}
+	base := SRR
+	if c.DLBase != "" {
+		base = c.DLBase + "/srr"
+	}
+	body, found, err := c.get(ctx, base+"/"+url.PathEscape(release), maxSRR)
+	if err != nil {
+		return nil, err
+	}
+	if !found || len(body) == 0 {
+		return nil, ErrNotStored
+	}
+	return body, nil
+}
+
+// FindByCRC sucht Releases, in deren Archiven eine Datei mit dieser CRC32 steckt.
+func (c *Client) FindByCRC(ctx context.Context, crc uint32) ([]string, error) {
+	base := API
+	if c.Base != "" {
+		base = c.Base
+	}
+	body, found, err := c.get(ctx, fmt.Sprintf("%s/search/archive-crc:%08X", base, crc), 4<<20)
+	if err != nil || !found {
+		return nil, err
+	}
+	var raw struct {
+		Results []struct {
+			Release string `json:"release"`
+		} `json:"results"`
+	}
+	if t := strings.TrimSpace(string(body)); t == "" || t == "[]" {
+		return nil, nil
+	}
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("srrdb: unreadable answer: %w", err)
+	}
+	var out []string
+	for _, r := range raw.Results {
+		if ValidName(r.Release) {
+			out = append(out, r.Release)
+		}
+	}
+	return out, nil
 }
 
 // wait hält den Mindestabstand zwischen zwei Abfragen ein.

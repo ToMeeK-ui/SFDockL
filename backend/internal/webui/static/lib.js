@@ -298,6 +298,90 @@ export function pickMenu(selector) {
   addEventListener("hashchange", () => close(false));
 }
 
+/** comboField: Textfeld mit Auswahl bekannter Werte (Verhalten: combo). id muss auf der Seite eindeutig sein. */
+export const comboField = ({ id, name, label, value = "", placeholder = "", maxlength = 200 }) => html`<div class="combo grow">
+  <label for="${id}"><span>${label}</span></label>
+  <div class="combo-in"><input id="${id}" name="${name}" value="${value}" maxlength="${maxlength}" placeholder="${placeholder}" autocomplete="off" spellcheck="false"
+      role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list">
+    <button type="button" class="icon" id="${id}-btn" tabindex="-1" aria-label="${t("combo.show")}" title="${t("combo.show")}">${icon("chevron")}</button></div>
+  <div class="pick" id="${id}-list" role="listbox" aria-label="${label}" hidden></div></div>`;
+
+/** combo belebt ein comboField. load() liefert die Vorschläge (einmal, beim ersten Öffnen).
+ *  Tippen filtert, der Pfeil-Knopf und ↓ zeigen alle; Enter übernimmt, Esc schließt nur die Liste.
+ *  Eine Auswahl löst „input“ aus. state()/restore() retten die offene Liste über ein Neuzeichnen. */
+export function combo(wrap, load) {
+  const inp = wrap.querySelector("input"), btn = wrap.querySelector("button"), list = wrap.querySelector(".pick");
+  let names = null, shown = [], active = -1, all = false;
+  const isOpen = () => !list.hidden;
+  const mark = (i) => {
+    active = shown.length ? Math.max(-1, Math.min(i, shown.length - 1)) : -1;
+    [...list.children].forEach((el, n) => el.classList.toggle("on", n === active));
+    if (active < 0) return inp.removeAttribute("aria-activedescendant");
+    inp.setAttribute("aria-activedescendant", list.children[active].id);
+    list.children[active].scrollIntoView({ block: "nearest" });
+  };
+  const outside = (e) => { if (!wrap.contains(e.target)) close(); };
+  const close = () => {
+    list.hidden = true;
+    active = -1;
+    inp.setAttribute("aria-expanded", "false");
+    inp.removeAttribute("aria-activedescendant");
+    document.removeEventListener("pointerdown", outside, true);
+  };
+  const open = async (showAll) => {
+    all = showAll;
+    if (!names) {
+      try { names = await load(); } catch (e) { return fail(e); }
+      if (!wrap.isConnected) return;
+    }
+    const q = inp.value.trim().toLowerCase();
+    shown = all || !q ? names : names.filter((n) => n.toLowerCase().includes(q));
+    if (!shown.length && !all) return close();
+    list.innerHTML = shown.length
+      ? shown.map((n, i) => `<div role="option" id="${list.id}-${i}" data-i="${i}" class="${n.toLowerCase() === q ? "sel" : ""}" aria-selected="${n.toLowerCase() === q}">${esc(n)}</div>`).join("")
+      : `<div class="none">${esc(t("combo.none"))}</div>`;
+    list.hidden = false;
+    inp.setAttribute("aria-expanded", "true");
+    document.addEventListener("pointerdown", outside, true);
+    mark(-1);
+  };
+  const choose = (i) => {
+    inp.value = shown[i];
+    close();
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  // Eine Auswahl löst selbst „input“ aus (isTrusted = false) und soll die Liste nicht wieder öffnen.
+  inp.addEventListener("input", (e) => { if (e.isTrusted) open(false); });
+  btn.addEventListener("click", () => {
+    if (isOpen()) return close();
+    if (matchMedia("(pointer: fine)").matches) inp.focus(); // am Handy keine Tastatur über die Liste legen
+    open(true);
+  });
+  list.addEventListener("mousedown", (e) => e.preventDefault()); // Fokus bleibt auf dem Feld
+  list.addEventListener("click", (e) => { const it = e.target.closest("[data-i]"); if (it) choose(+it.dataset.i); });
+  wrap.addEventListener("focusout", (e) => { if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(); });
+  wrap.addEventListener("keydown", async (e) => {
+    if (e.isComposing) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (!isOpen()) { await open(true); return mark(e.key === "ArrowDown" ? 0 : shown.length - 1); }
+      mark(e.key === "ArrowDown" ? active + 1 : active < 0 ? shown.length - 1 : active - 1);
+    } else if (e.key === "Enter" && isOpen() && active >= 0) {
+      e.preventDefault();
+      choose(active);
+    } else if (e.key === "Escape" && isOpen()) {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    }
+  });
+  return {
+    close,
+    state: () => (isOpen() ? { names, all, active } : null),
+    restore: async (s) => { if (!s) return; names = s.names; await open(s.all); mark(s.active); },
+  };
+}
+
 // copyText legt text in die Zwischenablage. Ohne HTTPS (z. B. http://nas:3002) gibt es
 // navigator.clipboard nicht, dann hilft ein unsichtbares Textfeld. false = ging nicht.
 export async function copyText(text) {

@@ -248,10 +248,17 @@ type MoveResult struct {
 // testResortGate hält in Tests das Kopieren im Hintergrund an, bis es zurückkehrt.
 var testResortGate func()
 
-func (m *Manager) isMoving(id int64) bool {
+// fileBusy: An den Dateien des fertigen Downloads wird gerade gearbeitet (Neu-Einsortieren oder Wiederherstellen).
+func (m *Manager) fileBusy(id int64) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.moving[id] != nil
+	if m.moving[id] != nil {
+		return ErrMoving
+	}
+	if m.resc[id] != nil {
+		return ErrResceneBusy
+	}
+	return nil
 }
 
 // resortPrep prüft, ob ein fertiger Download neu einsortiert werden kann, und liefert den Job,
@@ -268,8 +275,8 @@ func (m *Manager) resortPrep(ctx context.Context, id int64, category string) (j 
 	if j, err = m.st.Job(ctx, id); err != nil {
 		return nil, "", "", err
 	}
-	if m.isMoving(id) {
-		return nil, "", "", ErrMoving
+	if err := m.fileBusy(id); err != nil {
+		return nil, "", "", err
 	}
 	if j.Status != store.StatusDone || j.Target == "" {
 		return nil, "", "", ErrState
@@ -396,6 +403,13 @@ func (m *Manager) resortCopy(ctx context.Context, id int64, name, src, dst strin
 
 // resortDone speichert Kategorie und neues Ziel und meldet es.
 func (m *Manager) resortDone(ctx context.Context, j *store.Job, name, dst string) error {
+	if md := metaOf(j); md.Rescene != nil && md.Rescene.Dir != "" {
+		// Das wiederhergestellte Original zieht mit um.
+		if rel, err := filepath.Rel(j.Target, md.Rescene.Dir); err == nil && filepath.IsLocal(rel) {
+			md.Rescene.Dir = filepath.Join(dst, rel)
+			setMeta(j, md)
+		}
+	}
 	j.Category, j.CatManual, j.Target = name, true, dst
 	if err := m.st.SaveJob(ctx, j); err != nil {
 		return err

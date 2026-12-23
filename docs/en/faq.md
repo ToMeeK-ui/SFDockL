@@ -22,12 +22,12 @@ The full story is under **Details → Log**.
 
 ![Error in the history](../bilder/en/failed.png)
 
-Some errors go away on their own. The download then waits (status **Retry at …**) and tries again later. How often and how long is set under **Settings → Downloads → Connection**:
+Some errors go away on their own. The download then waits (status **Retry at …**) and tries again later. How often and how long is set under **Settings → Downloads → Connection and speed**:
 the first pause doubles with every attempt up to the longest pause.
 
 | Message | Retried | What to do |
 | --- | --- | --- |
-| **Server full** | yes, every 120 s | Nothing. The server is not taking any more users right now. With “Attempts per download” = 0, SFDockL waits forever. The pause is under “Advanced” at “Pause when the server is full”. |
+| **Server full** | yes, every 120 s | Nothing. The server is not taking any more users right now. With “Attempts before a download fails” = 0, SFDockL waits forever. The pause is under “Advanced” at “Pause when the server is full”. |
 | **Connection lost** | yes | Usually gone for a moment. If it happens all the time: fewer connections per download, a higher “Timeout”, with FTPS try “Disable EPSV”. |
 | **Download stalled** | yes | The server stopped sending data. The connection is rebuilt after “Stalled after” seconds. |
 | **Server error** | yes | Any other answer from the server. If it persists, the server is having trouble. |
@@ -60,9 +60,9 @@ SFDockL rejects some SFDL files right when they are added, so they never show up
 | is not a valid SFDL | This is not an SFDL or it is damaged. |
 | is already in the list | Exactly this file is already in the queue or in the history. |
 | was downloaded before | The history has a finished download with this name. |
-| is too large | Larger than **Settings → System → Security → Largest SFDL**. |
+| is too large | Larger than **Settings → System → Security → Largest SFDL file**. |
 
-Whether the two duplicate checks reject, only warn or say nothing at all is set under **Settings → Downloads → Downloads**, under “Advanced” at “Same SFDL again” and “Downloaded before”.
+Whether the two duplicate checks reject, only warn or say nothing at all is set under **Settings → Downloads → Download and verify**, under “Advanced” at “Same SFDL again” and “Downloaded before”.
 
 From the watch folder, files without a matching password and invalid files go to the subfolder `failed/` (`fehler/` if set up in German), the reason is in the log. Once the password is added, simply put them back into the watch folder.
 Duplicates are skipped with a note in the log and moved to `done/` like accepted files.
@@ -160,14 +160,14 @@ How to get fewer downloads on “To review”:
 
 - Extend the category rules under **Settings → Post-processing → Sorting**. The **Preview** shows how the last finished downloads would be sorted with the new rules.
 - After sorting by hand, choose **Use as rule**. Downloads from this uploader then always go to this category.
-- Turn on **Ask xREL** if it is off.
+- Turn on **Get release info from xREL** if it is off.
 - Set **To review** to **Never**. A download without a category then goes to the normal target.
 
 More in the [User guide → To review](user-guide.md#to-review).
 
 ## Download only part of an SFDL
 
-Switch on **Settings → Downloads → Fetch the file list first**. Every new download then only fetches the file list and pauses. In the details, untick everything you do not want and click **Start download**. More in the [User guide → Choosing files](user-guide.md#choosing-files).
+Set **Settings → Downloads → Download and verify → New downloads** to **Choose files first**. Every new download then only fetches the file list and pauses. In the details, untick everything you do not want and click **Start download**. More in the [User guide → Choosing files](user-guide.md#choosing-files).
 
 ## Everything ends up in the target folder instead of the categories
 

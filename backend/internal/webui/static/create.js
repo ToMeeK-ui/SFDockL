@@ -2,7 +2,7 @@
 // „SFDL erstellen“: Verbindung wählen oder eingeben, FTP durchsuchen, Pakete zusammenstellen,
 // SFDL herunterladen oder direkt in die Warteschlange legen.
 
-import { html, icon, $, $$, mount, bytes, api, toast, fail, ask, refText } from "./lib.js";
+import { html, icon, $, $$, mount, bytes, api, toast, fail, ask, refText, combo, comboField } from "./lib.js";
 import { MASK } from "./schema.js";
 import { t } from "./i18n.js";
 
@@ -260,7 +260,7 @@ function drawOut() {
   mount(box, html`<h3>${icon("lock")} ${t("cr.out")}</h3>
     <form id="cr-of" class="grid2" autocomplete="off">
       <label class="span2"><span>${t("cr.description")}</span><input name="description" value="${o.description}" maxlength="300"></label>
-      <label><span>${t("cr.uploader")}</span><input name="uploader" value="${o.uploader}" maxlength="200"></label>
+      ${comboField({ id: "cr-up", name: "uploader", label: t("cr.uploader"), value: o.uploader })}
       <label><span>${t("cr.threads")}</span><input name="threads" type="number" min="0" max="50" value="${o.threads || ""}" placeholder="${t("cr.threads_ph")}"></label>
       <label class="check"><input type="checkbox" name="encrypt" ${o.encrypt ? "checked" : ""}><span>${t("cr.encrypt")}</span></label>
       <label><span>${t("cr.password")}</span><input name="password" type="password" value="${o.password}" placeholder="${t("cr.password_ph")}" autocomplete="new-password" ${o.encrypt ? "" : "disabled"}></label>
@@ -271,6 +271,7 @@ function drawOut() {
         <button type="button" class="primary" data-go="queue" ${ready ? "" : "disabled"}>${icon("list")} ${t("cr.queue")}</button></div>
     </form>`);
   const f = $("#cr-of");
+  combo($(".combo", f), () => api("GET", "/uploaders"));
   f.oninput = () => {
     o.description = f.description.value.trim();
     o.uploader = f.uploader.value.trim();

@@ -22,14 +22,16 @@ var ErrUnknownKind = errors.New("kind must be movie, tv or empty")
 
 // jobMeta sind weitere Angaben je Job (Spalte meta).
 type jobMeta struct {
-	Kind    string     `json:"kind,omitempty"`     // movie oder tv, von Hand gesetzt
-	NfoIMDb string     `json:"nfo_imdb,omitempty"` // IMDb-ID aus der NFO des Releases
-	Plex    *plexHint  `json:"plex,omitempty"`     // Abgleich mit der Plex-Bibliothek
-	Spread  bool       `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
-	Scene   *sceneHint `json:"scene,omitempty"`    // Prüfung gegen srrDB
-	Pick    bool       `json:"pick,omitempty"`     // angehalten nach dem Einlesen: Dateien wählen, dann fortsetzen
-	Named   bool       `json:"named,omitempty"`    // beim Einsortieren nach der Vorlage der Kategorie benannt
-	NfoDir  string     `json:"nfo_dir,omitempty"`  // Serienordner über dem Staffelordner: dorthin kommen tvshow.nfo und Poster
+	Kind    string       `json:"kind,omitempty"`     // movie oder tv, von Hand gesetzt
+	NfoIMDb string       `json:"nfo_imdb,omitempty"` // IMDb-ID aus der NFO des Releases
+	Plex    *plexHint    `json:"plex,omitempty"`     // Abgleich mit der Plex-Bibliothek
+	Spread  bool         `json:"spread,omitempty"`   // Ziel ist ein Ordner, in dem die Einträge lose liegen (nicht neu einsortierbar)
+	Scene   *sceneHint   `json:"scene,omitempty"`    // Prüfung gegen srrDB
+	Pick    bool         `json:"pick,omitempty"`     // angehalten nach dem Einlesen: Dateien wählen, dann fortsetzen
+	Named   bool         `json:"named,omitempty"`    // beim Einsortieren nach der Vorlage der Kategorie benannt
+	Rescene *resceneHint `json:"rescene,omitempty"`  // letzter Versuch, die Original-RARs wiederherzustellen
+	Videos  []string     `json:"videos,omitempty"`   // bei Spread: Videos dieses Jobs relativ zum Ziel, für „Ansehen“
+	NfoDir  string       `json:"nfo_dir,omitempty"`  // Serienordner über dem Staffelordner: dorthin kommen tvshow.nfo und Poster
 }
 
 func metaOf(j *store.Job) jobMeta {

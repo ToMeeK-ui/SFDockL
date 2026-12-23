@@ -236,7 +236,7 @@ def record(browser, out):
         browser.wait(".job[data-id='3']")
         browser.shot(img("queue"))
         browser.wait(".job[data-id='1'] .job-name", "e.click()")
-        browser.wait(".sheet h4")
+        browser.wait(".sheet h3")
         browser.shot(img("details-running"))
         browser.wait(".sheet #log", "e.closest('.sheet').scrollTop = 1e6")
         browser.shot(img("details-log"))
@@ -279,7 +279,7 @@ def record(browser, out):
         browser.wait(".row[data-id='6']")
         browser.shot(img("history"))
         browser.wait(".row[data-id='6']", "e.click()")
-        browser.wait(".sheet h4")
+        browser.wait(".sheet h3")
         browser.shot(img("failed"))
         browser.open("#/history")
         browser.wait(".row[data-id='2']", "e.click()")
@@ -295,7 +295,7 @@ def record(browser, out):
         browser.wait(".sheet [data-act='sort']")
         browser.shot(img("review"))
 
-        # "Fetch the file list first": a download stops with its file list, one file gets unticked
+        # "Choose files first": a download stops with its file list, one file gets unticked
         s = api.call("GET", "/settings")
         dl = dict(s["downloads"])
         s["downloads"].update(pick_files=True, duplicate_sfdl="allow", already_loaded="allow")

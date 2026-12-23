@@ -21,6 +21,7 @@ import (
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/i18n"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/jobs"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/notify"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/play"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/watchlist"
 )
@@ -34,6 +35,7 @@ type Server struct {
 	assets  sync.Map // Pfad → *asset: Oberflächendateien mit ETag und gzip
 	version string
 	logins  limiter
+	play    *play.Player
 
 	// LogPath ist die Protokolldatei (leer = keine).
 	LogPath string
@@ -56,8 +58,11 @@ type Server struct {
 
 // New legt den Server an. web ist der Ordner mit der Oberfläche (index.html, app.js, …).
 func New(st *store.Store, m *jobs.Manager, web fs.FS, version string, log *slog.Logger) *Server {
-	return &Server{st: st, m: m, web: web, version: version, log: log}
+	return &Server{st: st, m: m, web: web, version: version, log: log, play: play.New(log)}
 }
+
+// Stop beendet laufende Videoströme, damit das Herunterfahren nicht auf sie wartet.
+func (s *Server) Stop() { s.play.Close() }
 
 // Handler liefert alle Routen.
 func (s *Server) Handler() http.Handler {
@@ -79,17 +84,26 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/jobs/{id}", s.require(ctl, s.getJob))
 	mux.HandleFunc("GET /api/v1/jobs/{id}/files", s.require(ctl, s.jobFiles))
 	mux.HandleFunc("GET /api/v1/jobs/{id}/speedreport", s.require(ctl, s.speedreport))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/play", s.require(ctl, s.userOnly(s.playList)))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/play/{video}", s.require(ctl, s.userOnly(s.playInfo)))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/play/{video}/file", s.require(ctl, s.userOnly(s.playFile)))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/play/{video}/seek", s.require(ctl, s.userOnly(s.playSeek)))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/play/{video}/stream", s.require(ctl, s.userOnly(s.playStream)))
 	mux.HandleFunc("PATCH /api/v1/jobs/{id}", s.require(ctl, s.patchJob))
 	mux.HandleFunc("DELETE /api/v1/jobs/{id}", s.require(ctl, s.deleteJob))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/sort", s.require(ctl, s.sortJob))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/kind", s.require(ctl, s.kindJob))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/resort", s.require(ctl, s.resortJob))
 	mux.HandleFunc("GET /api/v1/jobs/{id}/resort", s.require(ctl, s.resortPlan))
+	mux.HandleFunc("GET /api/v1/jobs/{id}/rescene", s.require(ctl, s.rescenePlan))
+	mux.HandleFunc("POST /api/v1/jobs/{id}/rescene", s.require(ctl, s.resceneStart))
+	mux.HandleFunc("DELETE /api/v1/jobs/{id}/rescene", s.require(ctl, s.resceneCancel))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/learn", s.require(ctl, s.userOnly(s.learnJob)))
 	mux.HandleFunc("POST /api/v1/jobs/{id}/{action}", s.require(ctl, s.jobAction))
 	mux.HandleFunc("POST /api/v1/categories/preview", s.require(ctl, s.userOnly(s.previewCategories)))
 	mux.HandleFunc("POST /api/v1/queue/{action}", s.require(ctl, s.queueAction))
 	mux.HandleFunc("PUT /api/v1/queue/order", s.require(ctl, s.queueOrder))
+	mux.HandleFunc("GET /api/v1/uploaders", s.require(ctl, s.uploaders))
 	mux.HandleFunc("GET /api/v1/history", s.require(ctl, s.history))
 	mux.HandleFunc("GET /api/v1/history/stats", s.require(ctl, s.historyStats))
 	mux.HandleFunc("GET /api/v1/watchlist", s.require(ctl, s.watchList))
@@ -358,6 +372,10 @@ func (s *Server) storeErr(w http.ResponseWriter, err error) {
 		fail(w, http.StatusConflict, "resort_multi")
 	case errors.Is(err, jobs.ErrMoving):
 		fail(w, http.StatusConflict, "moving")
+	case errors.Is(err, jobs.ErrResceneBusy):
+		fail(w, http.StatusConflict, "rescene_busy")
+	case errors.Is(err, jobs.ErrResceneNot):
+		fail(w, http.StatusConflict, "rescene_not")
 	default:
 		s.log.Error("API error", "err", err)
 		fail(w, http.StatusInternalServerError, "internal")

@@ -147,6 +147,8 @@ func run(listen string) error {
 		MaxHeaderBytes: 64 << 10,
 	}
 
+	hs.RegisterOnShutdown(srv.Stop)
+
 	done := make(chan error, 1)
 	go func() { done <- m.Run(ctx) }()
 	go w.Run(ctx)

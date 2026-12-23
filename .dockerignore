@@ -1,8 +1,9 @@
-# Nur backend/, LICENSE und THIRD_PARTY.md werden gebraucht
+# Nur backend/, ffmpeg/, LICENSE und THIRD_PARTY.md werden gebraucht
 *
 !backend/
 !LICENSE
 !THIRD_PARTY.md
+!ffmpeg/
 backend/data/
 backend/sfdockl
 backend/sfdockl.exe

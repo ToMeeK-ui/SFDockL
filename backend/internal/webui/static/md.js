@@ -20,7 +20,7 @@ const cells = (row) => row.trim().replace(/^\||\|$/g, "").split("|").map((c) => 
 const LIST = /^([-*]|\d+\.) /;
 
 /** markdown macht aus dem Text HTML. Alles vor der ersten Überschrift # (Sprachumschalter) und
- * die Überschrift selbst fallen weg; ## wird h4, ### wird h5. */
+ * die Überschrift selbst fallen weg; ## wird h3, ### wird h4. */
 export function markdown(src) {
   const lines = src.replace(/\r/g, "").split("\n");
   let i = lines.findIndex((l) => l.startsWith("# ")) + 1;
@@ -34,7 +34,7 @@ export function markdown(src) {
       out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
     } else if (/^#{2,4} /.test(l)) {
       const n = l.indexOf(" ");
-      out.push(`<h${n + 2}>${inline(l.slice(n + 1))}</h${n + 2}>`);
+      out.push(`<h${n + 1}>${inline(l.slice(n + 1))}</h${n + 1}>`);
       i++;
     } else if (l.startsWith("|")) {
       const rows = [];

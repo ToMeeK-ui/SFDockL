@@ -351,6 +351,29 @@ func TestHistoryFilter(t *testing.T) {
 }
 
 // TestSetupLanguage: Wer auf Englisch einrichtet, bekommt den Speedreport auf Englisch.
+// Uploader eintragen: gespeichert am Job und danach in der Auswahl.
+func TestUploaders(t *testing.T) {
+	c, st := newEnv(t)
+	if code := c.do("GET", "/api/v1/uploaders", nil, nil); code != 401 {
+		t.Fatalf("ohne Anmeldung: %d", code)
+	}
+	var res map[string]any
+	c.do("POST", "/api/v1/auth/setup", map[string]string{"user": "admin", "password": "sehr-geheim-123"}, &res)
+	c.csrf = res["csrf"].(string)
+	j, err := st.CreateJob(context.Background(), store.NewJob{Name: "Neu.1080p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v store.Job
+	if code := c.do("PATCH", fmt.Sprintf("/api/v1/jobs/%d", j.ID), map[string]string{"uploader": " Berta "}, &v); code != 200 || v.Uploader != "Berta" {
+		t.Fatalf("eintragen: %d %q", code, v.Uploader)
+	}
+	var names []string
+	if code := c.do("GET", "/api/v1/uploaders", nil, &names); code != 200 || len(names) != 1 || names[0] != "Berta" {
+		t.Fatalf("Auswahl: %d %q", code, names)
+	}
+}
+
 func TestSetupLanguage(t *testing.T) {
 	c, _ := newEnv(t)
 	if code := c.do("POST", "/api/v1/auth/setup", map[string]any{"user": "admin", "password": "sehr-geheim-123", "lang": "en"}, nil); code != 200 {

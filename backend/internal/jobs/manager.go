@@ -76,6 +76,9 @@ type Manager struct {
 	sr       *srrdb.Client
 	scene    map[int64]*srrdb.Release // Antworten von srrDB, solange ein Job prüft (unter mu)
 	resortMu sync.Mutex               // Prüfen und Anmelden beim Neu-Einsortieren nacheinander
+	resc     map[int64]*resceneRun    // fertige Downloads, deren Original-RARs gerade gebaut werden (unter mu)
+	rescMu   sync.Mutex               // Liste der Bauordner in den Einstellungen
+	rescSem  chan struct{}            // nur ein Bau gleichzeitig, sonst bremsen sie sich auf der Platte aus
 	moving   map[int64]*moveProg      // fertige Downloads, die gerade im Hintergrund neu einsortiert werden (unter mu)
 }
 
@@ -103,7 +106,7 @@ func New(st *store.Store, hub *Hub, s config.Settings, log *slog.Logger) *Manage
 	if log == nil {
 		log = slog.Default()
 	}
-	m := &Manager{st: st, hub: hub, log: log, running: map[int64]*run{}, moving: map[int64]*moveProg{}, wake: make(chan struct{}, 1), srvSlots: map[string]*sem{},
+	m := &Manager{st: st, hub: hub, log: log, running: map[int64]*run{}, moving: map[int64]*moveProg{}, resc: map[int64]*resceneRun{}, rescSem: make(chan struct{}, 1), wake: make(chan struct{}, 1), srvSlots: map[string]*sem{},
 		conns: newSem(s.Downloads.MaxConnTotal), limiter: rate.NewLimiter(rate.Inf, 1<<20), xr: xrel.New("SFDockL"), tm: tmdb.New("SFDockL"), px: plex.New(),
 		sr: srrdb.New("SFDockL"), scene: map[int64]*srrdb.Release{}}
 	m.applySettings(s)
@@ -176,6 +179,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	m.baseCtx = ctx
 	m.mu.Unlock()
+	m.cleanRescene(ctx)
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	m.schedule(ctx)
@@ -328,6 +332,10 @@ func (m *Manager) tick(ctx context.Context) {
 		p.step()
 		ids = append(ids, id)
 	}
+	for id, r := range m.resc {
+		r.prog.step()
+		ids = append(ids, id)
+	}
 	paused := m.paused
 	m.mu.Unlock()
 	for _, id := range ids {
@@ -338,9 +346,10 @@ func (m *Manager) tick(ctx context.Context) {
 		m.mu.Lock()
 		r := m.running[id]
 		_, mv := m.moving[id]
+		_, re := m.resc[id]
 		m.mu.Unlock()
 		if r == nil {
-			if mv {
+			if mv || re {
 				m.publishJob(j)
 			}
 			continue
@@ -386,6 +395,7 @@ func (m *Manager) finish(j *store.Job, r *run, err, cause error) {
 	j.ActiveSecs += int64(time.Since(r.started).Seconds())
 	m.log.Debug("Job run ended", "job", j.ID, "step", j.Step, "err", errText(err), "cause", errText(cause),
 		"bytes", j.BytesDone, "files", j.FilesDone, "took", time.Since(r.started).Round(time.Millisecond).String())
+	reported := j.Uploader // Stand, mit dem der Bericht geschrieben wurde
 	m.refreshMeta(ctx, j)
 	m.resetActiveFiles(ctx, j.ID)
 
@@ -449,6 +459,9 @@ func (m *Manager) finish(j *store.Job, r *run, err, cause error) {
 	}
 	if err := m.st.SaveJob(ctx, j); err != nil {
 		m.log.Error("Saving job failed", "job", j.ID, "err", err)
+	}
+	if j.Uploader != reported {
+		m.rewriteSpeedreport(j) // erst nach dem Schreiben des Berichts geändert
 	}
 	m.publishJob(j)
 }
@@ -592,8 +605,11 @@ func (m *Manager) Delete(ctx context.Context, id int64, withFiles bool) error {
 	if m.cancelRunning(id, errDelete, withFiles) {
 		return nil
 	}
-	if m.isMoving(id) {
-		return ErrMoving
+	// Unter resortMu, damit in der Zwischenzeit weder Neu-Einsortieren noch Wiederherstellen anfängt.
+	m.resortMu.Lock()
+	defer m.resortMu.Unlock()
+	if err := m.fileBusy(id); err != nil {
+		return err
 	}
 	j, err := m.st.Job(ctx, id)
 	if err != nil {
@@ -609,13 +625,13 @@ func (m *Manager) Delete(ctx context.Context, id int64, withFiles bool) error {
 	return nil
 }
 
-// Patch ändert Name, Kategorie, Priorität oder Ziel.
+// Patch ändert Name, Uploader, Kategorie, Priorität oder Ziel.
 type Patch struct {
 	Name     *string `json:"name"`
 	Category *string `json:"category"`
 	Priority *int    `json:"priority"`
 	Target   *string `json:"target"`
-	Uploader *string `json:"uploader"` // nachtragen: wirkt auf den Speedreport, auch nach dem Fertigwerden
+	Uploader *string `json:"uploader"` // jederzeit änderbar: wirkt auf Einsortieren und Speedreport, auch nach dem Fertigwerden
 }
 
 func (m *Manager) PatchJob(ctx context.Context, id int64, p Patch) (*store.Job, error) {
@@ -760,6 +776,8 @@ type View struct {
 	MoveTotal int64 `json:"mv_total,omitempty"`
 	MoveSpeed int64 `json:"mv_speed,omitempty"`
 	Moving    bool  `json:"moving,omitempty"`
+	// Rescene: Die Original-RARs dieses fertigen Downloads werden gerade gebaut.
+	Rescene *ResceneProgress `json:"rescene,omitempty"`
 }
 
 // View ergänzt einen Job um Geschwindigkeit, Verbindungen und Restzeit.
@@ -768,7 +786,11 @@ func (m *Manager) View(j *store.Job) View {
 	m.mu.Lock()
 	r := m.running[j.ID]
 	mp := m.moving[j.ID]
+	re := m.resc[j.ID]
 	m.mu.Unlock()
+	if re != nil {
+		v.Rescene = re.view()
+	}
 	if mp != nil {
 		v.Moving = true
 		v.MoveDone, v.MoveTotal, v.MoveSpeed, v.ETA = mp.values()

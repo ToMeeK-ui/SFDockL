@@ -37,6 +37,17 @@ Nur für Tests (nicht im Programm enthalten):
 
 Das Image basiert auf `gcr.io/distroless/static-debian13:debug-nonroot`. Es enthält neben dem Programm busybox (GPL-2.0, Quelltext und Lizenz unter busybox.net) als Shell zur Fehlersuche. SFDockL selbst nutzt busybox nicht und linkt keinen Code daraus.
 
+Für den Player liegen die eigenständigen Programme `ffmpeg` und `ffprobe` (Version 9.1) bei. SFDockL ruft sie als eigene Prozesse auf und linkt keinen Code daraus.
+
+- **Herkunft:** beim Bauen des Images aus dem unveränderten Quelltext übersetzt, für amd64 und arm64, nur mit den Teilen, die der Player braucht
+- **Lizenz:** LGPL-2.1-or-later (ohne `--enable-gpl`, `--enable-version3` und `--enable-nonfree`). Der Lizenztext liegt im Image unter `/usr/share/licenses/ffmpeg/COPYING.LGPLv2.1`.
+- **Quelltext:** <https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz>, SHA-256 `1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433`
+- **Bauanleitung:** `ffmpeg/build.sh` und die Stufe `ffmpeg` im `Dockerfile` dieses Repos. Damit lassen sich die Programme auch mit geändertem Quelltext bauen und im Image ersetzen. `build.sh` liegt zusätzlich im Image unter `/usr/share/licenses/ffmpeg/`.
+- **Fest eingebunden:** musl libc (MIT, Text im Image: `musl-COPYRIGHT`) sowie Laufzeitteile von Zig (MIT, `zig-LICENSE`) und LLVM compiler-rt (Apache-2.0 mit LLVM-Ausnahme)
+- **Nur zum Bauen:** Zig 0.17.1 als C-Compiler (MIT), nasm und make aus Alpine
+
+FFmpeg ist eine Marke von Fabrice Bellard. SFDockL gehört nicht zum FFmpeg-Projekt.
+
 ## Symbole
 
 Die Symbole der Einstellungsgruppen (Downloads, Nachbearbeitung, Dienste, System) stammen aus

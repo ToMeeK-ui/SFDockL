@@ -225,6 +225,10 @@ func (m *Manager) moveToTarget(ctx context.Context, j *store.Job, s config.Setti
 			j.Target = moved[0]
 		}
 	}
+	md.Videos = nil
+	if md.Spread {
+		md.Videos = videosIn(j.Target, moved)
+	}
 	setMeta(j, md)
 	if err := m.st.SaveJob(ctx, j); err != nil {
 		return err

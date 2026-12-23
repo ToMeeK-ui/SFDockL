@@ -10,6 +10,7 @@ Everything runs in the browser, on your phone too. SFDockL is installed with Doc
 - [Adding SFDL files](#adding-sfdl-files)
 - [The queue](#the-queue)
 - [Details of a download](#details-of-a-download)
+- [Watching videos](#watching-videos)
 - [What happens to a download](#what-happens-to-a-download)
 - [Sorting into categories](#sorting-into-categories)
 - [History and statistics](#history-and-statistics)
@@ -36,7 +37,7 @@ On the first visit you create your account.
 | SFDL passwords | optional, one password per line. They open encrypted SFDL files. |
 
 After that you are signed in and land in the queue. By default you stay signed in for 30 days.
-You change your password later under **Settings → System → Account**.
+You change your password later under **Settings → System → Security**, in “Change password”.
 
 > Until the first account exists, anyone who can reach SFDockL can create it. Set it up right after the first start and do not expose it to the internet before.
 
@@ -78,9 +79,9 @@ Scripts, browser extensions or automations can also submit SFDL files via the [A
 |---|---|
 | no matching password | None of the saved SFDL passwords opens the file. Add the password under **Settings → SFDL passwords** and add the file again. |
 | is not a valid SFDL | The file is not an SFDL or it is damaged. |
-| is already in the list | The same file was accepted before (queue or history), or the same release is waiting or downloading right now – even if the SFDL itself is a different file. This applies to auto-load as well (can be turned off: **Settings → Downloads → Same SFDL again**). |
+| is already in the list | The same file was accepted before (queue or history), or the same release is waiting or downloading right now – even if the SFDL itself is a different file. This applies to auto-load as well (can be turned off: **Settings → Downloads → Download and verify → Same SFDL again**). |
 | was downloaded before | A download with the same name is marked as finished in the history. Default: download anyway, but with a note. |
-| is too large | The file is larger than **Settings → Security → Largest SFDL** (default 4 MB). |
+| is too large | The file is larger than **Settings → System → Security → Largest SFDL file** (default 4 MB). |
 
 SFDockL remembers which password fits which uploader and tries that one first next time.
 
@@ -117,7 +118,7 @@ Below the name, small labels give more information:
 - **Movie / Series**: with sorting turned off, a chip instead of the category. A click switches between movie and series, “?” means not known yet.
 - **Plex**: with the Plex check turned on, a hint like “Already in Plex (1080p)”, “Better than in Plex (720p → 1080p)” or “Series in Plex, episode missing”. Only a hint, nothing is held back.
 
-How many downloads run at the same time and with how many connections is set under **Settings → Downloads**.
+How many downloads run at the same time and with how many connections is set under **Settings → Downloads**: the number of downloads on the page **Download and verify**, the connections under **Connection and speed**.
 
 ## Details of a download
 
@@ -125,18 +126,25 @@ A click on the name opens the details.
 
 ![Details of a running download](../bilder/en/details-running.png)
 
-**Overview**: size, files, server (only as an ID like `#12ca17`, never the real address), source (uploaded, pasted, watch folder, API, created), uploader, description from the SFDL and timestamps.
+**Overview**: size, files, server (only as an ID like `#12ca17`, never the real address), source (uploaded, pasted, watch folder, API, created), description from the SFDL and timestamps.
 
-**Edit**:
+**Edit** (as long as the download is not finished):
 
 | Field | Meaning |
 |---|---|
 | Name | name of the target folder |
+| Uploader | the uploader from the SFDL. You can enter or change it even while the download is running. It counts for sorting and appears in the speedreport. SFDockL remembers new names; the arrow in the field shows all known ones. |
 | Category | the category for sorting, also searchable in the history |
 | Priority | Very high to Very low. Higher priority starts first, with equal priority the order of the list counts. |
 | Own target | a different target folder just for this download, e.g. `/movies`. Empty = default target or the category's target. The folder must be mounted into the container. |
 
+**Save** applies to all fields together and only takes over what you changed.
+
+**Speedreport**: the finished report to copy or download. Once the download has ended, the **Uploader** field is here too, with its own save button; saving updates the report. Without a report (e.g. after an error) the field stands on its own.
+
 **Files**: untick files to skip them (e.g. a sample or a second audio track). This works while the download is not running, see [Choosing files](#choosing-files).
+
+**Watch sample** and **Watch video**: see [Watching videos](#watching-videos).
 
 **Log**: everything that happened to this download.
 
@@ -144,11 +152,29 @@ A click on the name opens the details.
 
 Close the details with `Esc` or the cross at the top right.
 
+## Watching videos
+
+The details show **Watch sample** and **Watch video** as soon as a matching video file is complete. You can turn this off under **Settings → Downloads → Download and verify → Watch videos in the browser**.
+
+- **Sample:** SFDockL loads samples first, so you can check the quality while the rest is still loading. With **Delete samples** switched on, this only works until the clean-up.
+- **Video:** all finished video files of the download. If there are several, pick the file below the picture. Videos inside RAR files appear after extracting.
+- **Controls:** timeline, volume, full screen and a choice of audio track if there is more than one. Keys: space (pause), left and right arrow (10 seconds), `m` (mute), `f` (full screen), `Esc` (close).
+
+If your browser cannot play the audio (often AC3 or DTS), SFDockL converts it to two-channel AAC while you watch. The picture stays unchanged, so this needs little processing power. After a jump, the video then starts a few seconds before the chosen position. At most two videos are converted at the same time.
+
+| Message | Meaning |
+|---|---|
+| This browser cannot play H.265 (HEVC) | The picture is not converted. Another browser or a device that supports H.265 often helps. |
+| Watching does not work yet in Safari or on iPhone and iPad | Use Chrome, Edge or Firefox on a computer or on Android. |
+| No sound found … / … ffmpeg for converting it is missing | Only without the ready-made image: `ffmpeg` and `ffprobe` must be in the `PATH`. |
+
+The player does not show subtitles.
+
 ## Choosing files
 
 An SFDL with several movies or many episodes often has more than you want. Most SFDL files only name the folder, so SFDockL only knows the single files once it fetches the list from the server. To choose before anything is downloaded:
 
-1. Switch on **Settings → Downloads → Fetch the file list first**.
+1. Set **Settings → Downloads → Download and verify → New downloads** to **Choose files first**.
 2. Add the SFDL. SFDockL fetches the file list right away and pauses. The card shows **Choose files**.
 3. **Choose files** opens the details. Untick everything you do not want.
 4. **Start download**. Only ticked files are downloaded.
@@ -157,15 +183,15 @@ An SFDL with several movies or many episodes often has more than you want. Most 
 
 ![Untick files and start the download](../bilder/en/pick-files.png)
 
-The list comes even when all download slots are busy, the queue is paused or **Add new downloads paused** is on. At most two downloads fetch their list at the same time. Downloading only starts after **Start download**, once a slot is free.
+The list comes even when all download slots are busy or the queue is paused. At most two downloads fetch their list at the same time. Downloading only starts after **Start download**, once a slot is free.
 
 SFDockL only stops after the first listing. After resuming, a restart or a new attempt the download runs through. **Resume** in the queue starts it as well, with the current selection.
 
-Without the switch: pause the download as soon as the file list is there, untick, resume. Files you never want (e.g. samples) are deselected for good with **Don't download**.
+Without this setting: pause the download as soon as the file list is there, untick, resume. Files you never want (e.g. samples) are deselected for good with **Don't download**.
 
 ## What happens to a download
 
-1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected. With **Fetch the file list first** the download pauses here, see [Choosing files](#choosing-files).
+1. **Listing**: SFDockL signs in to the FTP server and reads the file list. Files matching **Don't download** are deselected. With **Choose files first** the download pauses here, see [Choosing files](#choosing-files).
 2. **Downloading**: several connections in parallel, interrupted files are resumed. Free space is checked first.
 3. **Verifying**: size and CRC of every file are compared with the scene original on [srrDB](https://www.srrdb.com), otherwise with the checksums from the SFDL or from SFV files. Broken files are downloaded again (default: up to twice). See [Scene check](#scene-check-srrdb).
 4. **Extracting**: RAR (multi-part and RAR5 too), ZIP and 7z, optionally archives inside archives. No external program is needed.
@@ -174,7 +200,7 @@ Without the switch: pause the download as soon as the file list is there, untick
 
 If SFDockL is restarted in the middle (update, power cut), it continues at the saved step.
 
-A download that failed because the server was full or unreachable is started again later on its own (default: after 30 minutes, up to 3 times, **Settings → Connection**).
+A download that failed because the server was full or unreachable is started again later on its own (default: after 30 minutes, up to 3 times, **Settings → Downloads → Connection and speed**).
 
 ## Sorting into categories
 
@@ -189,23 +215,40 @@ With sorting, finished downloads go into subfolders of a media folder, e.g. `/me
 
 The categories are listed below the settings. The first matching category from the top wins, so put the specific ones (e.g. anime series) above the general ones (e.g. series). The arrows change the order. SFDockL comes with a set of categories you can rename, change or delete.
 
+A click on a category opens it. The most important fields are visible right away, the others are in three groups you can expand. Groups with something filled in are already open.
+
 | Field | Meaning |
 |---|---|
 | Name | shown in the queue and history |
 | Target | subfolder of the media folder or an absolute path. Empty = normal target folder |
-| Folder name | template for the folder below the target, see [Naming](#naming). Empty = the release name stays |
-| File name | template for the name of the video file, see [Naming](#naming). Empty = the file keeps its name |
 | Name contains | one word per line, one of them must be in the release name |
+| Uploader | uploader from the SFDL |
+| Don't extract | archives stay as they are |
+
+**More rules**:
+
+| Field | Meaning |
+|---|---|
 | and also | and one of these lines as well |
 | but not | none of these lines |
-| Uploader | uploader from the SFDL |
 | File type | main extension of the download, e.g. `mkv` or `mp3` |
 | Type (xREL/TMDB) | e.g. `movie` or `tv`. Used when no rule matches: the type from xREL first, then from TMDB. |
 | Learned uploaders | one per line, they match on their own and before all rules. Filled via “Use as rule”. |
-| Priority | downloads in this category move up or down in the queue |
-| Don't extract | archives stay as they are |
-| Add paused | when the category already matches on adding (name or uploader) |
+
+**Naming and NFO**:
+
+| Field | Meaning |
+|---|---|
+| Folder name | template for the folder below the target, see [Naming](#naming). Empty = the release name stays |
+| File name | template for the name of the video file, see [Naming](#naming). Empty = the file keeps its name |
 | NFO from TMDB | saves `movie.nfo` or `tvshow.nfo` with poster and fanart for Kodi or Jellyfin, needs the TMDB key |
+
+**Queue**:
+
+| Field | Meaning |
+|---|---|
+| Priority | downloads in this category move up or down in the queue |
+| Add paused | when the category already matches on adding (name or uploader) |
 
 Words match as whole words and ignore case. A line in slashes is a regular expression, e.g. `/\bS\d{1,2}E\d{1,3}\b/` for episodes. All filled fields must match, within a field one line is enough. A category without any rule is only chosen by hand (shown as “manual only”).
 
@@ -291,6 +334,18 @@ After sorting by hand, SFDockL offers **Use as rule**: downloads from this uploa
 
 If everything matches, card and history show **Scene ✓**. The details show under **Scene check (srrDB)** how many files were checked and what is missing. If srrDB doesn't know the release (e.g. P2P), SFDockL checks with SFDL and SFV as before. Only the release name is sent to srrDB.
 
+### Restore the original RARs
+
+Some uploaders only share the extracted video file. If srrDB has an SRR file for the release, SFDockL can rebuild the original RAR parts from it, byte for byte. It never does this on its own: the details of a finished download show the button **Restore original RARs** under **Scene check (srrDB)**. It appears if there is a video file, no RAR parts lie next to it and the comparison with srrDB is turned on.
+
+- **How it works**: SFDockL looks up the release by name, otherwise by the CRC32 of the video file. Renamed files are fine. Then it builds the parts and verifies each one.
+- **Result**: parts, SFV and NFO are in a new folder with the release name next to the video file. Until everything is verified it is called `.sfdockl-rescene-<ID>`. Existing files are never overwritten.
+- **Video file**: it stays. It is only removed if you tick **Delete the video file afterwards**, and only once all parts are correct. Plex doesn't play RARs.
+- **Space**: it needs about the size of the video file on top, even if that is deleted afterwards.
+- **Cancel** works at any time, the unfinished parts are deleted. While it is building, the download can't be deleted or re-sorted.
+
+It doesn't work if the video file was changed (remuxed, tagged, cut) or if the original is compressed, encrypted, in RAR5 format or packed with recovery records. The details then show the reason. Samples and subtitle archives can't be brought back if they are missing from the download.
+
 ## Watchlist
 
 On the **Watchlist** page you follow series on xREL and see at a glance which episodes you're still missing. Nothing is downloaded on its own, the watchlist is an overview.
@@ -333,7 +388,7 @@ A click on an entry opens the details with speedreport and log. Failed downloads
 
 What the error messages mean and what you can do is in the [questions and answers](faq.md#error-messages).
 
-How long the history is kept is set under **Settings → Log** (default 365 days).
+How long the history is kept is set under **Settings → System → Maintenance** (default 365 days).
 
 ## Speedreport
 
@@ -353,11 +408,11 @@ Look and content are set under **Settings → Post-processing → Speedreport**:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Put speedreport.txt next to the files | on | for folders as `speedreport.txt`, for a single file as `<file>.speedreport.txt` next to it. Existing files are never overwritten. |
+| Put speedreport.txt next to the files | on | for folders as `speedreport.txt`, for a single file as `<file>.speedreport.txt` next to it. If you add the uploader later, SFDockL replaces the report. A file that is already there when a download finishes is not overwritten. |
 | Short version in the download log | on | one line in the log of the download |
 | Format | BBCode for forums | BBCode (bold, italic, small) or plain text |
 | Report language | English if set up in English, otherwise German | language of the default template and the default thank-you line, numbers and dates in the format of that language. Your own templates and thank-you lines stay as they are. |
-| Your name | empty | placeholder `{user}` |
+| Your name | empty | shown as “By” in the report, placeholder `{user}` |
 | Thank-you line | “Many thanks to {uploader} for sharing!” | placeholder `{thanks}`, `{uploader}` in it is replaced. The unchanged default line follows the report language. Empty = no line. |
 | Line | empty | e.g. “1000/50 fibre”, placeholder `{connection}` |
 | Comment | empty | placeholder `{comment}` |
@@ -408,7 +463,7 @@ On the page **Create** you make SFDL files yourself, for example to share folder
 3. **SFDL**: description (also the file name), uploader, encryption and password. Empty password = the public default password of the format. **Leave out** takes patterns like `*.nfo` for file lists.
 4. **Download** saves the SFDL file, **Add to queue** starts it right away.
 
-The defaults for uploader, encryption, password and connections are under **Settings → Services → Create SFDL**. A custom password is added to your SFDL passwords when the file is queued.
+The defaults for uploader, encryption, password and connections are under **Settings → Services → Defaults for new SFDL**. A custom password is added to your SFDL passwords when the file is queued.
 Saved connections are stored encrypted, their password is never shown again.
 
 ## Notifications
@@ -445,7 +500,7 @@ Topics below the base (default `sfdockl`):
 | `sfdockl/limit/set` | send the speed limit in KB/s, `0` = unlimited |
 | `sfdockl/availability` | `online` or `offline` |
 
-**TLS** encrypts the connection (usually port 8883). **Via proxy** connects through the SOCKS5 proxy from **Settings → Connection**. The status at the top of the page shows whether the connection works.
+**TLS** encrypts the connection (usually port 8883). **Via proxy** connects through the SOCKS5 proxy from **Settings → Downloads → Connection and speed**. The status at the top of the page shows whether the connection works.
 
 ### Webhook
 
@@ -518,6 +573,8 @@ A deleted key stops working immediately. How programs use the key is described i
 
 All settings are changed in the interface and take effect immediately, no restart needed. Invalid values are marked in red and not saved. Rarely needed settings are behind **Advanced** on each page; settings that depend on a switch only appear when it is on.
 
+Saved passwords, tokens and addresses with credentials are never shown again, the field only says “saved”. The trash icon next to it removes the value once you press **Save**; **Discard** leaves it as it was.
+
 ### Downloads
 
 #### Folders
@@ -528,33 +585,29 @@ All settings are changed in the interface and take effect immediately, no restar
 |---|---|---|
 | Use the watch folder | on | start SFDL files in the watch folder automatically |
 | Watch folder | `/sfdl` | |
-| Check every | 10 s | time between two looks into the folder |
+| Check every (advanced) | 10 s | time between two looks into the folder |
 | Processed SFDL | Move to a subfolder | or delete |
 | Subfolders | done / failed if set up in English, otherwise erledigt / fehler | If only the folders with the other names exist, SFDockL keeps using those. |
 | Work folder | `/downloads/.sfdockl` | unfinished downloads. Best on the same volume as the target, then moving is an instant rename. |
-| Clean up leftovers after (advanced) | 7 days | SFDockL checks the work folder at start and hourly. Folders with no job, or from canceled and finished jobs, are deleted automatically after this many days without a change, never with 0. Failed, running, waiting, paused and “To review” jobs always stay, and so does anything not named `<number>-<name>`. Below the fields, the “Work folder check” card shows what is in there; **Clean up** (or the trash can per folder) deletes it right away. |
+| Delete leftovers after (advanced) | 7 days | SFDockL checks the work folder at start and hourly. Folders with no job, or from canceled and finished jobs, are deleted automatically after this many days without a change, never with 0. Failed, running, waiting, paused and “To review” jobs always stay, and so does anything not named `<number>-<name>`. Below the fields, the “Work folder check” card shows what is in there; **Clean up** (or the trash can per folder) deletes it right away. |
 | Target for finished downloads | `/downloads` | every download gets its own folder here |
 | Copy the SFDL to the target | off | puts the SFDL file next to the finished files. It contains the server access data. |
 
 All paths are paths **inside the container**. After saving, SFDockL checks whether the folders are writable and shows the result.
 
-#### Downloads
+#### Download and verify
 
-![Download settings](../bilder/en/settings-downloads.png)
+![Download and verify settings](../bilder/en/settings-downloads.png)
 
 | Setting | Default | Meaning |
 |---|---|---|
 | Simultaneous downloads | 2 | |
-| Connections in total | 6 | across all downloads |
-| Connections per download | 3 | |
-| Connections per server | 0 | across all downloads from the same server, 0 = unlimited; many servers allow only 2–3 logins |
-| Stick to the SFDL's limits | on | keep to the maximum number of connections from the SFDL |
-| Don't download | empty | one pattern per line, e.g. `*sample*` or `*.nfo`. Matches file and folder names, matches are deselected. The patterns from “Also delete” apply as well. |
+| New downloads | Start right away | **Add paused**: handy for changing the target or category first. **Choose files first**: fetches the file list and then pauses so you can untick files, see [Choosing files](#choosing-files). |
+| Watch videos in the browser | on | shows **Watch sample** and **Watch video** and downloads samples first, see [Watching videos](#watching-videos) |
+| Don't download | empty | one pattern per line, e.g. `*sample*` or `*.nfo`. Matches file and folder names, matches are deselected. The patterns from “Also delete” apply as well. With `*sample*` there is no **Watch sample**. |
 | Existing files | Resume | or download again or skip |
 | Same SFDL again | Reject | accept the same file a second time? |
 | Downloaded before | Download, but warn | same name finished in the history: warn, reject or download without notice |
-| Add new downloads paused | off | handy for changing the target or category first |
-| Fetch the file list first | off | fetches the file list and then pauses so you can untick files, see [Choosing files](#choosing-files) |
 | Delete partial files when canceling | off | preselection in the cancel question |
 | Check free space before downloading | on | if there is not enough space, the download waits and tries again later |
 | Leave at least this much free | 1024 MB | this much should still be free after downloading |
@@ -572,26 +625,46 @@ On the same page, **Verify**:
 
 Files without a checksum are skipped. Extracting checks the CRC in RAR archives anyway.
 
-#### Connection
+#### Connection and speed
 
-![Connection settings](../bilder/en/settings-connection.png)
+![Connection and speed settings](../bilder/en/settings-connection.png)
+
+**Speed**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Speed limit | 0 | total speed in KB/s, 0 = unlimited |
+
+**Connections**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Connections in total | 6 | across all downloads |
+| Connections per download | 3 | |
+| Connections per server | 0 | across all downloads from the same server, 0 = unlimited; many servers allow only 2–3 logins |
+
+**Restart**:
 
 | Setting | Default | Meaning |
 |---|---|---|
 | Restart failed downloads later | on | only when the server was full or unreachable |
 | Restart after | 30 min | |
-| Restart this often | 3 | |
+| Restart at most | 3 times | |
+
+**Advanced**:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Stick to the SFDL's limits | on | keep to the maximum number of connections from the SFDL |
 | Timeout | 20 s | for connecting and for answers from the server |
 | Stalled after | 60 s | a connection without data for this long counts as stalled and is rebuilt |
-| Attempts per download | 10 | after that the download counts as failed. 0 = unlimited while the server is full. |
-| First pause | 30 s | wait after the first error, doubles with every further one |
-| Longest pause | 900 s | upper limit for the wait |
+| Attempts before a download fails | 10 | after that the download counts as failed. 0 = unlimited while the server is full. |
+| First pause between attempts | 30 s | wait after the first error, doubles with every further one |
+| Longest pause between attempts | 900 s | upper limit for the wait |
 | Pause when the server is full | 120 s | wait when the server takes no more users |
 | Disable EPSV | off | only needed for some old servers |
 | Verify TLS certificates | off | check the server certificate with FTPS. Many servers use self-signed certificates. |
 | Proxy | empty | `socks5://user:password@host:port`, used for FTP and optionally for MQTT and Telegram. For xREL, TMDB, webhook and Plex see [Proxy for web services](installation.md#proxy-for-web-services). |
-
-On the same page, **Speed**: **At most** limits the total speed in KB/s, 0 = unlimited.
 
 #### SFDL passwords
 
@@ -619,11 +692,11 @@ See [SFDL passwords](#sfdl-passwords).
 | Delete SFV files | off |
 | Delete NFO files | off |
 | Delete URL shortcuts | off |
-| Delete samples | off |
-| Remove empty folders | on |
+| Delete samples (**Watch sample** is gone afterwards) | off |
 | Also delete | `*.exe`, `*.scr`, `*.bat`, `*.cmd`, `*.lnk`, `*.vbs`, `img001.exe`, `info.zip` |
-| File permissions | `0664` |
-| Folder permissions | `0775` |
+| Remove empty folders (advanced) | on |
+| File permissions (advanced) | `0664` |
+| Folder permissions (advanced) | `0775` |
 
 “Also delete” takes one pattern per line (`*` stands for any characters). Every deleted file is listed in the log.
 The permissions make sure that e.g. a media server can read the files. Empty leaves the permissions unchanged.
@@ -636,8 +709,8 @@ See [Sorting into categories](#sorting-into-categories).
 |---|---|---|
 | Sort automatically | on | |
 | Media folder | `/media` | category targets live below it |
-| To review | When unsure (no category matches or the TMDB title is uncertain) | or always, or never |
-| Ask xREL | on | only the release name is sent |
+| Ask before moving | When unsure (no category matches or the TMDB title is uncertain) | or always, or never. The download then waits under “To review”. |
+| Get release info from xREL | on | only the release name is sent |
 | xREL fallback address | off | `api-alternate.xrel.top`, in case `api.xrel.to` cannot be reached |
 | TMDB API key | empty | without a key TMDB is off |
 | Check against Plex | off | with Plex address and Plex token |
@@ -653,7 +726,7 @@ See [Watchlist](#watchlist).
 | Watchlist | on | off = xREL is no longer asked for the watchlist |
 | Check xREL every | 6 h | a few requests per series; xREL allows 900 per hour, shared with the release info of downloads |
 | Count P2P releases | on | besides scene, also the P2P list on xREL |
-| Telegram on new episode | on | needs the Telegram bot |
+| Telegram on new episode | on | needs the Telegram bot, otherwise a hint with a link to **Notifications** is shown there (same for MQTT and webhook) |
 | MQTT on new episode | on | event `watchlist`, needs MQTT |
 | Webhook on new episode | off | `POST` with `event: watchlist`, needs the webhook |
 
@@ -669,7 +742,7 @@ See [Notifications](#notifications).
 
 ![Notification settings](../bilder/en/settings-notify.png)
 
-#### Create SFDL
+#### Defaults for new SFDL
 
 Defaults for the page [Create](#creating-sfdl-files): uploader, encrypt (on), password (empty = default password), connections per download (3) and leave out.
 
@@ -685,8 +758,6 @@ Defaults for the page [Create](#creating-sfdl-files): uploader, encrypt (on), pa
 | Browser notification | on | see [In the browser](#in-the-browser) |
 | With sound | off | high tone for done and “To review”, low tone for errors |
 
-**Back up and transfer**: **Export** saves all settings including categories as a file, **Import** loads such a file. Passwords, tokens and keys are not in the file; on import the stored ones are kept.
-
 #### Security
 
 ![Security settings](../bilder/en/settings-security.png)
@@ -697,23 +768,26 @@ Defaults for the page [Create](#creating-sfdl-files): uploader, encrypt (on), pa
 | Sign-in attempts per minute | 10 | after that the address is locked out for a short time |
 | Sign in via HTTPS only | off | turn on behind a reverse proxy with HTTPS |
 | Trust proxy address | off | use `X-Forwarded-For` for the lockout, only behind your own proxy |
-| Largest SFDL | 4096 KB | |
+| Largest SFDL file (advanced) | 4096 KB | |
 
 More in the [installation guide](installation.md#behind-a-reverse-proxy).
 
-#### Account
-
-Shows who you are signed in as and changes your password. Changing it signs out all other sessions.
+Below that, **Change password** shows who you are signed in as. Changing it signs out all other sessions.
 
 #### API keys
 
 See [API keys](#api-keys).
 
-#### Log
+#### Maintenance
 
 | Setting | Default | Meaning |
 |---|---|---|
 | Keep history | 365 days | older entries are deleted. 0 = forever. |
+
+**Back up and transfer**: **Export** saves all settings including categories as a file, **Import** loads such a file. Passwords, tokens and keys are not in the file; on import the stored ones are kept.
+
+| Setting | Default | Meaning |
+|---|---|---|
 | Container output | Normal | how detailed `docker logs` is (Normal, Detailed, Warnings only) |
 
 Below that the log file, see [Log](#log).
@@ -724,7 +798,7 @@ Version, license, the external services SFDockL can use (TMDB, xREL, Plex) and t
 
 ## Log
 
-**Settings → System → Log** shows the last lines of the log file, always detailed – even when the container output is set to “Normal”. The log is always in English.
+**Settings → System → Maintenance** shows the last lines of the log file, always detailed – even when the container output is set to “Normal”. The log is always in English.
 
 ![Log](../bilder/en/settings-log.png)
 
@@ -756,7 +830,7 @@ External services are only used when you turn them on, and they get as little as
 | Service | Gets |
 |---|---|
 | xREL | the release name; for the watchlist the search term and the ID of the series |
-| srrDB | the release name |
+| srrDB | the release name; when restoring the original RARs also the CRC32 of the video file if the name is unknown there |
 | TMDB | the IMDb ID, or title and year; posters are loaded from `image.tmdb.org` by your browser |
 | Plex | only your own server, nothing goes to plex.tv |
 | Telegram, webhook, MQTT | name, size, category and uploader of a download |

@@ -193,13 +193,13 @@ Diese Variablen gelten **nur beim allerersten Start**. Danach zählt, was in der
 | `SFDOCKL_SFDL_PASSWORDS` | – | SFDL-Passwörter, eines je Zeile |
 | `SFDOCKL_SFDL_PASSWORDS_FILE` | – | Datei mit SFDL-Passwörtern, eines je Zeile, z. B. `/config/sfdl-passwoerter.txt` |
 
-Alle anderen Einstellungen liegen in der Datenbank und werden in der Oberfläche geändert. Es gibt keine Konfigurationsdatei zum Bearbeiten. Zum Übertragen auf einen anderen Rechner gibt es unter **Einstellungen → System → Darstellung** den Bereich „Sichern und übertragen“.
+Alle anderen Einstellungen liegen in der Datenbank und werden in der Oberfläche geändert. Es gibt keine Konfigurationsdatei zum Bearbeiten. Zum Übertragen auf einen anderen Rechner gibt es unter **Einstellungen → System → Wartung** den Bereich „Sichern und übertragen“.
 
 ### Proxy für Webdienste
 
 SFDockL kennt zwei Wege über einen Proxy:
 
-- **SOCKS5-Proxy in der Oberfläche** (**Einstellungen → Downloads → Verbindung**, unter „Erweitert“): gilt für FTP und, mit dem Schalter **Über Proxy**, auch für MQTT und Telegram.
+- **SOCKS5-Proxy in der Oberfläche** (**Einstellungen → Downloads → Verbindung und Tempo**, unter „Erweitert“): gilt für FTP und, mit dem Schalter **Über Proxy**, auch für MQTT und Telegram.
 - **`HTTPS_PROXY`, `HTTP_PROXY` und `NO_PROXY` in der compose**: gelten für alle Webdienste ohne eigenen Schalter, also xREL, TMDB, Webhook, Plex und Telegram, solange dort **Über Proxy** aus ist. FTP und MQTT achten nicht auf diese Variablen.
 
 ```yaml
@@ -226,8 +226,8 @@ Es gibt zwei Protokolle, beide immer auf Englisch:
 
 | Wo | Inhalt |
 |---|---|
-| Container-Ausgabe (`docker compose logs`) | so ausführlich wie unter **Einstellungen → System → Protokoll → Container-Ausgabe** eingestellt (Standard: Normal) |
-| `/config/logs/sfdockl.log` | immer ausführlich, 5 Dateien zu je 10 MB, in der Oberfläche unter **Einstellungen → System → Protokoll** lesbar und herunterladbar |
+| Container-Ausgabe (`docker compose logs`) | so ausführlich wie unter **Einstellungen → System → Wartung → Container-Ausgabe** eingestellt (Standard: Normal) |
+| `/config/logs/sfdockl.log` | immer ausführlich, 5 Dateien zu je 10 MB, in der Oberfläche unter **Einstellungen → System → Wartung** lesbar und herunterladbar |
 
 Server, Port, Benutzer, Passwort und Ordner aus den SFDL-Dateien stehen in **keinem** Protokoll. Sie werden vor dem Schreiben geschwärzt (`••••`). Sichtbar bleiben nur die Dateinamen.
 Du kannst das Protokoll also gefahrlos weitergeben, wenn du Hilfe brauchst.
@@ -314,7 +314,7 @@ Zurückspielen: Container anhalten, Ordner ersetzen, starten.
 
 ## Selbst bauen
 
-Das Dockerfile liegt in der Wurzel des Repos. Gebaut wird in einem Go-Container, das fertige Image basiert auf `distroless/static` (Debug-Variante mit busybox: eine kleine Shell zur Fehlersuche, kein Paketmanager). Auf dem Host brauchst du dafür nur Docker, kein Go.
+Das Dockerfile liegt in der Wurzel des Repos. Gebaut wird in einem Go-Container, das fertige Image basiert auf `distroless/static` (Debug-Variante mit busybox: eine kleine Shell zur Fehlersuche, kein Paketmanager). Für den Player sind außerdem `ffmpeg` und `ffprobe` dabei: klein, statisch und beim Bauen aus dem offiziellen Quelltext übersetzt. Der erste Bau dauert dadurch einige Minuten länger, danach kommt dieser Teil aus dem Cache. Auf dem Host brauchst du dafür nur Docker, kein Go.
 
 ```bash
 git clone https://github.com/<owner>/SFDockL.git

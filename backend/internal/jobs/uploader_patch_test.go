@@ -53,3 +53,34 @@ func TestPatchUploaderRewritesReport(t *testing.T) {
 		}
 	}
 }
+
+// Uploader während des Downloads eintragen: gilt im selben Lauf für Einsortieren, Bericht und Protokoll.
+func TestPatchUploaderWhileRunning(t *testing.T) {
+	up := "Unterwegs"
+	e, media := sortEnv(t, func(s *config.Settings) {
+		s.Speed.LimitKBs = 200
+		s.Speedreport.WriteFile = true
+		s.Speedreport.Template = "{name}\nUploader={uploader}"
+		s.Speedreport.Format = "text"
+		s.Sort.Categories = append(s.Sort.Categories, config.Category{Name: "Gelernt", Target: "gelernt", Learned: up})
+	})
+	e.addPw("pw")
+	id := e.addRelease()
+	for end := time.Now().Add(10 * time.Second); e.m.viewOf(id) == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("keine Daten\nLog:\n%s", e.logs(id))
+		}
+	}
+	j, err := e.m.PatchJob(context.Background(), id, Patch{Uploader: &up})
+	if err != nil || j.Status != store.StatusRunning || j.Uploader != up {
+		t.Fatalf("Ändern im Lauf: %v, %+v", err, j)
+	}
+	j = e.waitFor(id, store.StatusDone, 30*time.Second)
+	if j.Uploader != up || j.Category != "Gelernt" || !strings.HasPrefix(j.Target, filepath.Join(media, "gelernt")) || j.Attempts != 0 {
+		t.Fatalf("Uploader %q, Kategorie %q, Ziel %q\nLog:\n%s", j.Uploader, j.Category, j.Target, e.logs(id))
+	}
+	got, err := os.ReadFile(filepath.Join(j.Target, "speedreport.txt"))
+	if err != nil || !strings.Contains(string(got), "Uploader="+up) {
+		t.Fatalf("Bericht: %v\n%s", err, got)
+	}
+}

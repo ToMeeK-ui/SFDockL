@@ -12,6 +12,7 @@ Die Bilder zeigen die englische Oberfläche, Aufbau und Knöpfe sind auf Deutsch
 - [SFDL hinzufügen](#sfdl-hinzufügen)
 - [Die Warteschlange](#die-warteschlange)
 - [Details eines Downloads](#details-eines-downloads)
+- [Videos ansehen](#videos-ansehen)
 - [Was mit einem Download passiert](#was-mit-einem-download-passiert)
 - [Einsortieren nach Kategorien](#einsortieren-nach-kategorien)
 - [Verlauf und Statistik](#verlauf-und-statistik)
@@ -38,7 +39,7 @@ Beim ersten Aufruf legst du den Zugang an.
 | SFDL-Passwörter | optional, ein Passwort je Zeile. Damit werden verschlüsselte SFDL-Dateien geöffnet. |
 
 Danach bist du angemeldet und landest in der Warteschlange. Die Anmeldung hält standardmäßig 30 Tage.
-Das Passwort änderst du später unter **Einstellungen → System → Zugang**.
+Das Passwort änderst du später unter **Einstellungen → System → Sicherheit**, unter „Passwort ändern“.
 
 > Bis der erste Zugang angelegt ist, kann ihn jeder anlegen, der SFDockL erreicht. Richte es also gleich nach dem ersten Start ein und stell es vorher nicht ins Internet.
 
@@ -80,9 +81,9 @@ Außerdem können Skripte, Browser-Erweiterungen oder Automationen SFDL-Dateien 
 |---|---|
 | kein SFDL-Passwort passt | Keines der gespeicherten SFDL-Passwörter öffnet die Datei. Passwort unter **Einstellungen → SFDL-Passwörter** ergänzen und die Datei erneut hinzufügen. |
 | keine gültige SFDL-Datei | Die Datei ist keine SFDL oder beschädigt. |
-| diese SFDL ist schon in der Liste | Dieselbe Datei wurde schon einmal angenommen (Warteschlange oder Verlauf), oder derselbe Release wartet bzw. lädt gerade – auch wenn die SFDL selbst eine andere Datei ist. Das gilt ebenso für Auto-Load (abschaltbar: **Einstellungen → Downloads → Gleiche SFDL nochmal**). |
+| diese SFDL ist schon in der Liste | Dieselbe Datei wurde schon einmal angenommen (Warteschlange oder Verlauf), oder derselbe Release wartet bzw. lädt gerade – auch wenn die SFDL selbst eine andere Datei ist. Das gilt ebenso für Auto-Load (abschaltbar: **Einstellungen → Downloads → Laden und prüfen → Gleiche SFDL nochmal**). |
 | ein Download mit diesem Namen ist schon fertig | Ein Download mit gleichem Namen ist im Verlauf als fertig eingetragen. Standard: trotzdem laden, aber mit Hinweis. |
-| Datei ist zu groß | Die Datei ist größer als **Einstellungen → Sicherheit → Größte SFDL** (Standard 4 MB). |
+| Datei ist zu groß | Die Datei ist größer als **Einstellungen → System → Sicherheit → Größte SFDL-Datei** (Standard 4 MB). |
 
 SFDockL merkt sich, welches Passwort zu welchem Uploader passt, und probiert dieses beim nächsten Mal zuerst.
 
@@ -119,7 +120,7 @@ Unter dem Namen stehen kleine Zusatzangaben:
 - **Film / Serie**: bei ausgeschaltetem Einsortieren ein Chip statt der Kategorie. Ein Klick wechselt zwischen Film und Serie, „?“ heißt: noch unbekannt.
 - **Plex**: bei eingeschaltetem Plex-Abgleich ein Hinweis wie „Schon in Plex (1080p)“, „Besser als in Plex (720p → 1080p)“ oder „Serie in Plex, Folge fehlt“. Nur ein Hinweis, es wird nichts angehalten.
 
-Wie viele Downloads gleichzeitig laufen und mit wie vielen Verbindungen, stellst du unter **Einstellungen → Downloads** ein.
+Wie viele Downloads gleichzeitig laufen und mit wie vielen Verbindungen, stellst du unter **Einstellungen → Downloads** ein: die Zahl der Downloads auf der Seite **Laden und prüfen**, die Verbindungen unter **Verbindung und Tempo**.
 
 ## Details eines Downloads
 
@@ -127,18 +128,25 @@ Ein Klick auf den Namen öffnet die Details.
 
 ![Details eines laufenden Downloads](../bilder/en/details-running.png)
 
-**Übersicht**: Größe, Dateien, Server (nur als Kennzeichen wie `#12ca17`, nie die echte Adresse), Quelle (hochgeladen, eingefügt, Eingangsordner, API, erstellt), Uploader, Beschreibung aus der SFDL und Zeitpunkte.
+**Übersicht**: Größe, Dateien, Server (nur als Kennzeichen wie `#12ca17`, nie die echte Adresse), Quelle (hochgeladen, eingefügt, Eingangsordner, API, erstellt), Beschreibung aus der SFDL und Zeitpunkte.
 
-**Bearbeiten**:
+**Bearbeiten** (solange der Download nicht beendet ist):
 
 | Feld | Bedeutung |
 |---|---|
 | Name | Name des Zielordners |
+| Uploader | der Uploader aus der SFDL. Du kannst ihn auch während des Downloads eintragen oder ändern. Er zählt fürs Einsortieren und steht im Speedreport. Neue Namen merkt sich SFDockL; der Pfeil im Feld zeigt alle bekannten. |
 | Kategorie | die Kategorie fürs Einsortieren, auch im Verlauf durchsuchbar |
 | Priorität | Sehr hoch bis Sehr niedrig. Höhere Priorität startet zuerst, bei gleicher Priorität zählt die Reihenfolge der Liste. |
 | Eigenes Ziel | anderer Zielordner nur für diesen Download, z. B. `/filme`. Leer = Standard-Ziel oder Ziel der Kategorie. Der Ordner muss im Container eingebunden sein. |
 
+**Speichern** gilt für alle Felder zusammen und übernimmt nur, was du geändert hast.
+
+**Speedreport**: der fertige Bericht zum Kopieren oder Herunterladen. Hier steht nach dem Ende des Downloads auch das Feld **Uploader**, mit eigenem Knopf zum Speichern; der Bericht wird dabei aktualisiert. Ohne Bericht (z. B. nach einem Fehler) steht das Feld allein.
+
 **Dateien**: Häkchen entfernen, um einzelne Dateien nicht zu laden (z. B. ein Sample oder eine zweite Tonspur). Das geht, solange der Download nicht läuft, siehe [Dateien auswählen](#dateien-auswählen).
+
+**Sample ansehen** und **Film ansehen**: siehe [Videos ansehen](#videos-ansehen).
 
 **Protokoll**: alles, was mit diesem Download passiert ist.
 
@@ -146,11 +154,29 @@ Ein Klick auf den Namen öffnet die Details.
 
 Mit `Esc` oder dem Kreuz oben rechts schließt du die Details.
 
+## Videos ansehen
+
+In den Details stehen **Sample ansehen** und **Film ansehen**, sobald eine passende Videodatei ganz da ist. Abschalten geht unter **Einstellungen → Downloads → Laden und prüfen → Videos im Browser ansehen**.
+
+- **Sample:** SFDockL lädt Samples zuerst. So prüfst du die Qualität, während der Rest noch lädt. Ist **Samples löschen** eingeschaltet, geht das nur bis zum Aufräumen.
+- **Film:** alle fertigen Videodateien des Downloads. Gibt es mehrere, wählst du unter dem Bild die Datei. Filme in RARs erscheinen erst nach dem Entpacken.
+- **Bedienung:** Zeitleiste, Lautstärke, Vollbild und bei mehreren Tonspuren die Auswahl. Tasten: Leertaste (Pause), Pfeil links und rechts (10 Sekunden), `m` (Ton aus), `f` (Vollbild), `Esc` (schließen).
+
+Kann dein Browser den Ton nicht (oft AC3 oder DTS), wandelt SFDockL ihn beim Ansehen in AAC mit zwei Kanälen um. Das Bild bleibt unverändert, das braucht wenig Rechenleistung. Beim Springen beginnt das Video dann einige Sekunden vor der gewählten Stelle. Höchstens zwei Videos werden gleichzeitig umgewandelt.
+
+| Meldung | Bedeutung |
+|---|---|
+| Dieser Browser kann H.265 (HEVC) nicht abspielen | Das Bild wird nicht umgerechnet. Oft hilft ein anderer Browser oder ein Gerät, das H.265 kann. |
+| In Safari und auf iPhone und iPad geht das Ansehen noch nicht | Nimm Chrome, Edge oder Firefox am Computer oder unter Android. |
+| Kein Ton gefunden … / … zum Umwandeln fehlt ffmpeg | Nur ohne das fertige Image: `ffmpeg` und `ffprobe` müssen im `PATH` liegen. |
+
+Untertitel zeigt der Player nicht.
+
 ## Dateien auswählen
 
 Bei einer SFDL mit mehreren Filmen oder vielen Folgen willst du oft nur einen Teil. Die meisten SFDL nennen nur den Ordner. Die einzelnen Dateien kennt SFDockL erst, wenn es die Liste vom Server holt. Damit du vorher auswählen kannst:
 
-1. **Einstellungen → Downloads → Erst nur die Dateiliste holen** einschalten.
+1. Unter **Einstellungen → Downloads → Laden und prüfen → Neue Downloads** die Auswahl **Erst Dateien auswählen** nehmen.
 2. SFDL hinzufügen. SFDockL holt sofort die Dateiliste und hält an. Die Karte zeigt **Dateien wählen**.
 3. **Dateien wählen** öffnet die Details. Nimm das Häkchen bei allem weg, was nicht geladen werden soll.
 4. **Laden starten**. Geladen wird nur, was ein Häkchen hat.
@@ -159,15 +185,15 @@ Bei einer SFDL mit mehreren Filmen oder vielen Folgen willst du oft nur einen Te
 
 ![Dateien abwählen und Laden starten](../bilder/en/pick-files.png)
 
-Die Liste kommt auch, wenn gerade alle Download-Plätze belegt sind, die Warteschlange angehalten ist oder **Neue Downloads angehalten anlegen** an ist. Höchstens zwei Downloads holen gleichzeitig ihre Liste. Geladen wird erst nach **Laden starten**, wenn ein Platz frei ist.
+Die Liste kommt auch, wenn gerade alle Download-Plätze belegt sind oder die Warteschlange angehalten ist. Höchstens zwei Downloads holen gleichzeitig ihre Liste. Geladen wird erst nach **Laden starten**, wenn ein Platz frei ist.
 
 SFDockL hält nur nach dem ersten Einlesen an. Nach dem Fortsetzen, nach einem Neustart oder bei einem neuen Versuch läuft der Download durch. **Fortsetzen** in der Warteschlange startet ihn ebenfalls, mit der Auswahl, die gerade gilt.
 
-Ohne den Schalter geht es auch: Download anhalten, sobald die Dateiliste da ist, Häkchen wegnehmen, fortsetzen. Was du nie willst (z. B. Samples), wählst du dauerhaft über **Nicht laden** ab.
+Ohne diese Einstellung geht es auch: Download anhalten, sobald die Dateiliste da ist, Häkchen wegnehmen, fortsetzen. Was du nie willst (z. B. Samples), wählst du dauerhaft über **Nicht laden** ab.
 
 ## Was mit einem Download passiert
 
-1. **Liste holen**: SFDockL meldet sich am FTP-Server an und liest die Dateiliste. Dateien, die auf **Nicht laden** passen, werden abgewählt. Mit **Erst nur die Dateiliste holen** hält der Download hier an, siehe [Dateien auswählen](#dateien-auswählen).
+1. **Liste holen**: SFDockL meldet sich am FTP-Server an und liest die Dateiliste. Dateien, die auf **Nicht laden** passen, werden abgewählt. Mit **Erst Dateien auswählen** hält der Download hier an, siehe [Dateien auswählen](#dateien-auswählen).
 2. **Laden**: mehrere Verbindungen parallel, unterbrochene Dateien werden fortgesetzt. Vorher wird geprüft, ob genug Platz frei ist.
 3. **Prüfen**: Größe und CRC jeder Datei werden mit dem Scene-Original bei [srrDB](https://www.srrdb.com) verglichen, sonst mit den Prüfsummen aus der SFDL oder aus SFV-Dateien. Kaputte Dateien werden neu geladen (Standard: bis zu zweimal). Siehe [Scene-Prüfung](#scene-prüfung-srrdb).
 4. **Entpacken**: RAR (auch mehrteilig und RAR5), ZIP und 7z, auf Wunsch auch Archive in Archiven. Ein externes Programm ist nicht nötig.
@@ -176,7 +202,7 @@ Ohne den Schalter geht es auch: Download anhalten, sobald die Dateiliste da ist,
 
 Wird SFDockL mittendrin neu gestartet (Update, Stromausfall), geht es beim gespeicherten Schritt weiter.
 
-Ein Download, der fehlschlug, weil der Server voll oder nicht erreichbar war, startet später von selbst neu (Standard: nach 30 Minuten, bis zu dreimal, **Einstellungen → Verbindung**).
+Ein Download, der fehlschlug, weil der Server voll oder nicht erreichbar war, startet später von selbst neu (Standard: nach 30 Minuten, bis zu dreimal, **Einstellungen → Downloads → Verbindung und Tempo**).
 
 ## Einsortieren nach Kategorien
 
@@ -191,23 +217,40 @@ Beim Einsortieren landen fertige Downloads in Unterordnern eines Medienordners, 
 
 Die Kategorien stehen unter den Einstellungen. Die erste passende Kategorie von oben gewinnt, stell also die genauen (z. B. Anime-Serien) über die allgemeinen (z. B. Serien). Mit den Pfeilen änderst du die Reihenfolge. SFDockL bringt einige Kategorien mit, die du umbenennen, ändern oder löschen kannst.
 
+Ein Klick auf eine Kategorie öffnet sie. Die wichtigsten Felder sind gleich zu sehen, die übrigen stehen in drei Gruppen zum Aufklappen. Gruppen, in denen etwas eingetragen ist, sind schon offen.
+
 | Feld | Bedeutung |
 |---|---|
 | Name | erscheint in Warteschlange und Verlauf |
 | Ziel | Unterordner des Medienordners oder ein absoluter Pfad. Leer = normaler Zielordner |
-| Ordnername | Vorlage für den Ordner unter dem Ziel, siehe [Benennung](#benennung). Leer = Release-Name bleibt |
-| Dateiname | Vorlage für den Namen der Videodatei, siehe [Benennung](#benennung). Leer = Datei behält ihren Namen |
 | Name enthält | ein Wort je Zeile, eines davon muss im Release-Namen stehen |
+| Uploader | Uploader aus der SFDL |
+| Nicht entpacken | Archive bleiben, wie sie sind |
+
+**Weitere Regeln**:
+
+| Feld | Bedeutung |
+|---|---|
 | und auch | zusätzlich eine dieser Zeilen |
 | aber nicht | keine dieser Zeilen |
-| Uploader | Uploader aus der SFDL |
 | Dateityp | überwiegende Endung des Downloads, z. B. `mkv` oder `mp3` |
 | Typ (xREL/TMDB) | z. B. `movie` oder `tv`. Gilt, wenn keine Regel passt: erst der Typ von xREL, dann von TMDB. |
 | Gelernte Uploader | einer je Zeile, sie passen allein und vor allen Regeln. Entstehen über „Regel übernehmen“. |
-| Priorität | Downloads dieser Kategorie rücken in der Warteschlange nach oben oder unten |
-| Nicht entpacken | Archive bleiben, wie sie sind |
-| Pausiert anlegen | wenn die Kategorie schon beim Hinzufügen passt (Name oder Uploader) |
+
+**Benennung und NFO**:
+
+| Feld | Bedeutung |
+|---|---|
+| Ordnername | Vorlage für den Ordner unter dem Ziel, siehe [Benennung](#benennung). Leer = Release-Name bleibt |
+| Dateiname | Vorlage für den Namen der Videodatei, siehe [Benennung](#benennung). Leer = Datei behält ihren Namen |
 | NFO von TMDB | legt `movie.nfo` oder `tvshow.nfo` mit Poster und Fanart für Kodi oder Jellyfin ab, braucht den TMDB-Key |
+
+**Warteschlange**:
+
+| Feld | Bedeutung |
+|---|---|
+| Priorität | Downloads dieser Kategorie rücken in der Warteschlange nach oben oder unten |
+| Pausiert anlegen | wenn die Kategorie schon beim Hinzufügen passt (Name oder Uploader) |
 
 Wörter passen als ganze Wörter, Groß- und Kleinschreibung ist egal. Eine Zeile zwischen Schrägstrichen ist ein regulärer Ausdruck, z. B. `/\bS\d{1,2}E\d{1,3}\b/` für Folgen. Gefüllte Felder müssen alle passen, innerhalb eines Feldes reicht eine Zeile. Eine Kategorie ohne Regel wird nur von Hand gewählt (Anzeige „nur von Hand“).
 
@@ -293,6 +336,18 @@ Nach dem Einsortieren von Hand bietet SFDockL **Regel übernehmen** an: Download
 
 Stimmt alles, zeigen Karte und Verlauf **Scene ✓**. Im Detailfenster steht unter **Scene-Prüfung (srrDB)**, wie viele Dateien geprüft wurden und was fehlt. Kennt srrDB den Release nicht (z. B. P2P), prüft SFDockL wie bisher mit SFDL und SFV. An srrDB geht nur der Release-Name.
 
+### Original-RARs wiederherstellen
+
+Manche Uploader laden nur die entpackte Videodatei hoch. Liegt zu dem Release eine SRR-Datei bei srrDB, baut SFDockL daraus wieder die originalen RAR-Teile, Byte für Byte. Das passiert nie von selbst: Im Detailfenster eines fertigen Downloads steht unter **Scene-Prüfung (srrDB)** der Knopf **Original-RARs wiederherstellen**. Er erscheint, wenn eine Videodatei da ist, keine RAR-Teile daneben liegen und der Vergleich mit srrDB eingeschaltet ist.
+
+- **Ablauf**: SFDockL sucht das Release über den Namen, sonst über die CRC32 der Videodatei. Umbenannte Dateien sind kein Problem. Danach baut es die Teile und prüft jeden einzeln.
+- **Ergebnis**: Teile, SFV und NFO liegen in einem neuen Ordner mit dem Release-Namen neben der Videodatei. Bis alles geprüft ist, heißt er `.sfdockl-rescene-<ID>`. Vorhandenes wird nie überschrieben.
+- **Videodatei**: Sie bleibt. Nur mit dem Haken **Videodatei danach löschen** wird sie entfernt, und erst, wenn alle Teile stimmen. Plex spielt keine RARs.
+- **Platz**: Es braucht zusätzlich etwa die Größe der Videodatei, auch wenn sie danach gelöscht wird.
+- **Abbrechen** geht jederzeit, die unfertigen Teile werden gelöscht. Solange gebaut wird, lässt sich der Download weder löschen noch neu einsortieren.
+
+Es geht nicht, wenn die Videodatei verändert wurde (anders gemuxt, getaggt, gekürzt) oder das Original komprimiert, verschlüsselt, im Format RAR5 oder mit Wiederherstellungsdaten (Recovery Record) gepackt ist. Der Grund steht dann im Detailfenster. Sample und Untertitel-Archive lassen sich nicht zurückholen, wenn sie im Download fehlen.
+
 ## Watchlist
 
 Im Reiter **Watchlist** beobachtest du Serien bei xREL und siehst auf einen Blick, welche Folgen dir noch fehlen. Geladen wird nichts von selbst, die Watchlist ist eine Übersicht.
@@ -335,7 +390,7 @@ Ein Klick auf einen Eintrag öffnet die Details mit Speedreport und Protokoll. B
 
 Was die Fehlermeldungen bedeuten und was du tun kannst, steht in den [Fragen und Fehlern](faq.md#fehlermeldungen).
 
-Wie lange der Verlauf aufbewahrt wird, stellst du unter **Einstellungen → Protokoll** ein (Standard 365 Tage).
+Wie lange der Verlauf aufbewahrt wird, stellst du unter **Einstellungen → System → Wartung** ein (Standard 365 Tage).
 
 ## Speedreport
 
@@ -355,11 +410,11 @@ Aussehen und Inhalt stellst du unter **Einstellungen → Nachbearbeitung → Spe
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| speedreport.txt zu den Dateien legen | an | bei Ordnern als `speedreport.txt`, bei einer einzelnen Datei als `<datei>.speedreport.txt` daneben. Vorhandenes wird nie überschrieben. |
+| speedreport.txt zu den Dateien legen | an | bei Ordnern als `speedreport.txt`, bei einer einzelnen Datei als `<datei>.speedreport.txt` daneben. Wird der Uploader später nachgetragen, ersetzt SFDockL den Bericht. Beim Fertigwerden wird eine schon vorhandene Datei nicht überschrieben. |
 | Kurzfassung ins Protokoll des Downloads | an | eine Zeile im Protokoll des Downloads |
 | Format | BBCode für Foren | BBCode (fett, kursiv, klein) oder reiner Text |
 | Sprache des Berichts | Deutsch (bei Einrichtung auf Englisch: Englisch) | Sprache der Standardvorlage und des Standard-Dankessatzes, Zahlen und Datum im Format der Sprache. Eigene Vorlagen und eigene Dankessätze bleiben, wie sie sind. |
-| Dein Name | leer | Platzhalter `{user}` |
+| Dein Name | leer | steht als „Von“ im Bericht, Platzhalter `{user}` |
 | Dankessatz | „Vielen Dank an {uploader} fürs Teilen!“ | Platzhalter `{thanks}`, `{uploader}` darin wird ersetzt. Der unveränderte Standardsatz folgt der Sprache des Berichts. Leer = keine Zeile. |
 | Leitung | leer | z. B. „1000/50 Glasfaser“, Platzhalter `{connection}` |
 | Kommentar | leer | Platzhalter `{comment}` |
@@ -410,7 +465,7 @@ Auf der Seite **Erstellen** baust du selbst SFDL-Dateien, zum Beispiel um Ordner
 3. **SFDL**: Beschreibung (auch Dateiname), Uploader, Verschlüsselung und Passwort. Leeres Passwort = öffentliches Standardpasswort des Formats. **Weglassen** nimmt Muster wie `*.nfo` für Dateilisten.
 4. **Herunterladen** speichert die SFDL-Datei, **In die Warteschlange** startet sie sofort.
 
-Die Vorgaben für Uploader, Verschlüsselung, Passwort und Verbindungen stehen unter **Einstellungen → Dienste → SFDL erstellen**. Ein eigenes Passwort kommt beim Einreihen automatisch zu deinen SFDL-Passwörtern.
+Die Vorgaben für Uploader, Verschlüsselung, Passwort und Verbindungen stehen unter **Einstellungen → Dienste → Vorgaben für neue SFDL**. Ein eigenes Passwort kommt beim Einreihen automatisch zu deinen SFDL-Passwörtern.
 Gespeicherte Verbindungen liegen verschlüsselt, ihr Passwort wird nie wieder angezeigt.
 
 ## Benachrichtigungen
@@ -447,7 +502,7 @@ Topics unter der Basis (Standard `sfdockl`):
 | `sfdockl/limit/set` | Geschwindigkeitslimit in KB/s schicken, `0` = unbegrenzt |
 | `sfdockl/availability` | `online` oder `offline` |
 
-**TLS** verschlüsselt die Verbindung (meist Port 8883). **Über Proxy** verbindet über den SOCKS5-Proxy aus **Einstellungen → Verbindung**. Ob die Verbindung steht, zeigt der Status oben auf der Seite.
+**TLS** verschlüsselt die Verbindung (meist Port 8883). **Über Proxy** verbindet über den SOCKS5-Proxy aus **Einstellungen → Downloads → Verbindung und Tempo**. Ob die Verbindung steht, zeigt der Status oben auf der Seite.
 
 ### Webhook
 
@@ -520,6 +575,8 @@ Ein gelöschter Key funktioniert sofort nicht mehr. Wie Programme den Key benutz
 
 Alle Einstellungen werden in der Oberfläche geändert und sofort übernommen, ein Neustart ist nicht nötig. Ungültige Werte werden rot markiert und nicht gespeichert. Selten gebrauchte Einstellungen stehen auf jeder Seite unter **Erweitert**; Einstellungen, die von einem Schalter abhängen, erscheinen erst, wenn er an ist.
 
+Gespeicherte Passwörter, Tokens und Adressen mit Zugangsdaten werden nie wieder angezeigt, im Feld steht nur „gespeichert“. Der Papierkorb daneben entfernt den Wert, sobald du **Speichern** drückst; **Verwerfen** lässt ihn, wie er war.
+
 ### Downloads
 
 #### Ordner
@@ -530,33 +587,29 @@ Alle Einstellungen werden in der Oberfläche geändert und sofort übernommen, e
 |---|---|---|
 | Eingangsordner überwachen | an | SFDL-Dateien im Eingangsordner automatisch starten |
 | Eingangsordner | `/sfdl` | |
-| Prüfen alle | 10 s | wie oft SFDockL in den Ordner schaut |
+| Prüfen alle (erweitert) | 10 s | wie oft SFDockL in den Ordner schaut |
 | Eingelesene SFDL | In einen Unterordner verschieben | oder löschen |
 | Unterordner | erledigt / fehler (bei Einrichtung auf Englisch: done / failed) | Gibt es nur die Ordner mit den anderen Namen, nimmt SFDockL weiter diese. |
 | Arbeitsordner | `/downloads/.sfdockl` | unfertige Downloads. Am besten auf demselben Laufwerk wie das Ziel, dann ist das Verschieben ein sofortiges Umbenennen. |
-| Verwaistes nach … aufräumen (erweitert) | 7 Tage | SFDockL prüft den Arbeitsordner beim Start und stündlich. Ordner ohne Auftrag oder von abgebrochenen und fertigen Aufträgen löscht es nach so vielen Tagen ohne Änderung von selbst, bei 0 nie. Fehlgeschlagene, laufende, wartende, angehaltene und „Zu prüfen“ bleiben immer liegen, ebenso alles, was nicht wie `<Nummer>-<Name>` heißt. Unter den Feldern zeigt die Karte „Arbeitsordner prüfen“, was darin liegt, mit **Aufräumen** (oder dem Papierkorb je Ordner) löschst du es sofort. |
+| Reste löschen nach (erweitert) | 7 Tage | SFDockL prüft den Arbeitsordner beim Start und stündlich. Ordner ohne Auftrag oder von abgebrochenen und fertigen Aufträgen löscht es nach so vielen Tagen ohne Änderung von selbst, bei 0 nie. Fehlgeschlagene, laufende, wartende, angehaltene und „Zu prüfen“ bleiben immer liegen, ebenso alles, was nicht wie `<Nummer>-<Name>` heißt. Unter den Feldern zeigt die Karte „Arbeitsordner prüfen“, was darin liegt, mit **Aufräumen** (oder dem Papierkorb je Ordner) löschst du es sofort. |
 | Ziel für fertige Downloads | `/downloads` | jeder Download bekommt hier einen eigenen Ordner |
 | SFDL-Kopie ins Ziel | aus | legt die SFDL-Datei zu den fertigen Dateien. Sie enthält die Zugangsdaten zum Server. |
 
 Alle Pfade sind Pfade **im Container**. Nach dem Speichern prüft SFDockL, ob die Ordner beschreibbar sind, und zeigt das Ergebnis.
 
-#### Downloads
+#### Laden und prüfen
 
-![Einstellungen Downloads](../bilder/en/settings-downloads.png)
+![Einstellungen Laden und prüfen](../bilder/en/settings-downloads.png)
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
 | Gleichzeitige Downloads | 2 | |
-| Verbindungen gesamt | 6 | über alle Downloads zusammen |
-| Verbindungen je Download | 3 | |
-| Verbindungen je Server | 0 | über alle Downloads vom selben Server zusammen, 0 = unbegrenzt; viele Server erlauben nur 2–3 Logins |
-| Vorgaben der SFDL beachten | an | nie mehr Verbindungen öffnen, als die SFDL erlaubt |
-| Nicht laden | leer | ein Muster je Zeile, z. B. `*sample*` oder `*.nfo`. Passt auf Datei- und Ordnernamen, Treffer werden abgewählt. Die Muster aus „Außerdem löschen“ gelten zusätzlich. |
+| Neue Downloads | Sofort starten | **Angehalten anlegen**: praktisch, um vorher das Ziel oder die Kategorie zu ändern. **Erst Dateien auswählen**: holt die Dateiliste und hält dann an, damit du Dateien abwählen kannst, siehe [Dateien auswählen](#dateien-auswählen). |
+| Videos im Browser ansehen | an | zeigt **Sample ansehen** und **Film ansehen** und lädt Samples zuerst, siehe [Videos ansehen](#videos-ansehen) |
+| Nicht laden | leer | ein Muster je Zeile, z. B. `*sample*` oder `*.nfo`. Passt auf Datei- und Ordnernamen, Treffer werden abgewählt. Die Muster aus „Außerdem löschen“ gelten zusätzlich. Mit `*sample*` gibt es kein **Sample ansehen**. |
 | Vorhandene Dateien | Fortsetzen | oder neu laden oder überspringen |
 | Gleiche SFDL nochmal | Ablehnen | dieselbe Datei ein zweites Mal annehmen? |
 | Schon einmal geladen | Laden, aber warnen | gleicher Name im Verlauf als fertig: warnen, ablehnen oder ohne Hinweis laden |
-| Neue Downloads angehalten anlegen | aus | praktisch, um vorher das Ziel oder die Kategorie zu ändern |
-| Erst nur die Dateiliste holen | aus | holt die Dateiliste und hält dann an, damit du Dateien abwählen kannst, siehe [Dateien auswählen](#dateien-auswählen) |
 | Beim Abbrechen Teildateien löschen | aus | Vorauswahl in der Abbrechen-Frage |
 | Vor dem Laden Platz prüfen | an | reicht der Platz nicht, wartet der Download und versucht es später wieder |
 | Danach mindestens frei | 1024 MB | so viel soll nach dem Laden noch frei sein |
@@ -574,26 +627,46 @@ Auf derselben Seite **Prüfen**:
 
 Dateien ohne Prüfsumme werden übersprungen. Beim Entpacken wird die CRC in RAR-Archiven ohnehin geprüft.
 
-#### Verbindung
+#### Verbindung und Tempo
 
-![Einstellungen Verbindung](../bilder/en/settings-connection.png)
+![Einstellungen Verbindung und Tempo](../bilder/en/settings-connection.png)
+
+**Tempo**:
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Tempolimit | 0 | Gesamtgeschwindigkeit in KB/s, 0 = unbegrenzt |
+
+**Verbindungen**:
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Verbindungen gesamt | 6 | über alle Downloads zusammen |
+| Verbindungen je Download | 3 | |
+| Verbindungen je Server | 0 | über alle Downloads vom selben Server zusammen, 0 = unbegrenzt; viele Server erlauben nur 2–3 Logins |
+
+**Neustart**:
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
 | Fehlgeschlagene später neu starten | an | nur wenn der Server voll oder nicht erreichbar war |
 | Neu starten nach | 30 min | |
-| So oft neu starten | 3 | |
+| Höchstens neu starten | 3 mal | |
+
+**Erweitert**:
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Vorgaben der SFDL beachten | an | nie mehr Verbindungen öffnen, als die SFDL erlaubt |
 | Zeitlimit | 20 s | für den Verbindungsaufbau und Antworten des Servers |
 | Hängt nach | 60 s | so lange ohne Daten gilt eine Verbindung als hängend und wird neu aufgebaut |
-| Versuche je Download | 10 | danach gilt der Download als fehlgeschlagen. 0 = unbegrenzt, wenn der Server voll ist. |
-| Erste Pause | 30 s | Wartezeit nach dem ersten Fehler, verdoppelt sich bei jedem weiteren |
-| Längste Pause | 900 s | Obergrenze für die Wartezeit |
+| Versuche, bevor ein Download fehlschlägt | 10 | danach gilt der Download als fehlgeschlagen. 0 = unbegrenzt, wenn der Server voll ist. |
+| Erste Pause zwischen Versuchen | 30 s | Wartezeit nach dem ersten Fehler, verdoppelt sich bei jedem weiteren |
+| Längste Pause zwischen Versuchen | 900 s | Obergrenze für die Wartezeit |
 | Pause bei vollem Server | 120 s | Wartezeit, wenn der Server keine Benutzer mehr annimmt |
 | EPSV abschalten | aus | nur bei manchen alten Servern nötig |
 | TLS-Zertifikate prüfen | aus | Zertifikat des Servers bei FTPS prüfen. Viele Server nutzen selbst ausgestellte Zertifikate. |
 | Proxy | leer | `socks5://benutzer:passwort@host:port`, gilt für FTP und auf Wunsch für MQTT und Telegram. Für xREL, TMDB, Webhook und Plex siehe [Proxy für Webdienste](docker-compose.md#proxy-für-webdienste). |
-
-Auf derselben Seite **Geschwindigkeit**: **Höchstens** begrenzt die Gesamtgeschwindigkeit in KB/s, 0 = unbegrenzt.
 
 #### SFDL-Passwörter
 
@@ -621,11 +694,11 @@ Siehe [SFDL-Passwörter](#sfdl-passwörter).
 | SFV-Dateien löschen | aus |
 | NFO-Dateien löschen | aus |
 | URL-Verknüpfungen löschen | aus |
-| Samples löschen | aus |
-| Leere Ordner entfernen | an |
+| Samples löschen (danach geht **Sample ansehen** nicht mehr) | aus |
 | Außerdem löschen | `*.exe`, `*.scr`, `*.bat`, `*.cmd`, `*.lnk`, `*.vbs`, `img001.exe`, `info.zip` |
-| Rechte für Dateien | `0664` |
-| Rechte für Ordner | `0775` |
+| Leere Ordner entfernen (erweitert) | an |
+| Rechte für Dateien (erweitert) | `0664` |
+| Rechte für Ordner (erweitert) | `0775` |
 
 „Außerdem löschen“ nimmt ein Muster je Zeile (`*` steht für beliebige Zeichen). Jede gelöschte Datei steht im Protokoll.
 Die Rechte sorgen dafür, dass z. B. ein Medienserver die Dateien lesen kann. Leer lässt die Rechte unverändert.
@@ -638,8 +711,8 @@ Siehe [Einsortieren nach Kategorien](#einsortieren-nach-kategorien).
 |---|---|---|
 | Automatisch einsortieren | an | |
 | Medienordner | `/media` | darunter liegen die Ziele der Kategorien |
-| Zu prüfen | Bei Unsicherheit (keine Kategorie passt oder der TMDB-Titel ist unsicher) | oder immer, oder nie |
-| xREL fragen | an | nur der Release-Name geht an xREL |
+| Vor dem Verschieben nachfragen | Bei Unsicherheit (keine Kategorie passt oder der TMDB-Titel ist unsicher) | oder immer, oder nie. Der Download wartet dann unter „Zu prüfen“. |
+| Release-Infos von xREL holen | an | nur der Release-Name geht an xREL |
 | Ausweich-Adresse von xREL | aus | `api-alternate.xrel.top`, falls `api.xrel.to` nicht erreichbar ist |
 | TMDB-API-Key | leer | ohne Key ist TMDB aus |
 | Mit Plex abgleichen | aus | mit Plex-Adresse und Plex-Token |
@@ -655,7 +728,7 @@ Siehe [Watchlist](#watchlist).
 | Watchlist | an | aus = xREL wird für die Watchlist nicht mehr gefragt |
 | Bei xREL nachsehen alle | 6 h | je Serie wenige Abfragen; xREL erlaubt 900 pro Stunde, gemeinsam mit den Release-Infos der Downloads |
 | P2P-Releases mitzählen | an | neben Scene auch die P2P-Liste von xREL |
-| Telegram bei neuer Folge | an | braucht den Telegram-Bot |
+| Telegram bei neuer Folge | an | braucht den Telegram-Bot, sonst steht dort ein Hinweis mit Link zu **Benachrichtigung** (ebenso bei MQTT und Webhook) |
 | MQTT bei neuer Folge | an | Ereignis `watchlist`, braucht MQTT |
 | Webhook bei neuer Folge | aus | `POST` mit `event: watchlist`, braucht den Webhook |
 
@@ -671,7 +744,7 @@ Siehe [Benachrichtigungen](#benachrichtigungen).
 
 ![Einstellungen Benachrichtigung](../bilder/en/settings-notify.png)
 
-#### SFDL erstellen
+#### Vorgaben für neue SFDL
 
 Vorgaben für die Seite [Erstellen](#sfdl-erstellen): Uploader, Verschlüsseln (an), Passwort (leer = Standardpasswort), Verbindungen je Download (3) und Weglassen.
 
@@ -687,8 +760,6 @@ Vorgaben für die Seite [Erstellen](#sfdl-erstellen): Uploader, Verschlüsseln (
 | Browser-Benachrichtigung | an | siehe [Im Browser](#im-browser) |
 | Mit Ton | aus | hoher Ton bei fertig und „Zu prüfen“, tiefer bei Fehlern |
 
-**Sichern und übertragen**: **Exportieren** speichert alle Einstellungen samt Kategorien als Datei, **Importieren** lädt so eine Datei. Passwörter, Tokens und Keys stehen nicht darin; beim Importieren bleiben die gespeicherten erhalten.
-
 #### Sicherheit
 
 ![Einstellungen Sicherheit](../bilder/en/settings-security.png)
@@ -699,23 +770,26 @@ Vorgaben für die Seite [Erstellen](#sfdl-erstellen): Uploader, Verschlüsseln (
 | Anmeldeversuche je Minute | 10 | danach wird die Adresse kurz gesperrt |
 | Nur über HTTPS anmelden | aus | einschalten hinter einem Reverse Proxy mit HTTPS |
 | Proxy-Adresse vertrauen | aus | `X-Forwarded-For` für die Sperre nutzen, nur hinter einem eigenen Proxy |
-| Größte SFDL | 4096 KB | |
+| Größte SFDL-Datei (erweitert) | 4096 KB | |
 
 Mehr dazu in der [Installationsanleitung](docker-compose.md#hinter-einem-reverse-proxy).
 
-#### Zugang
-
-Zeigt, als wer du angemeldet bist, und ändert dein Passwort. Eine Änderung meldet alle anderen Sitzungen ab.
+Darunter **Passwort ändern**: zeigt, als wer du angemeldet bist. Eine Änderung meldet alle anderen Sitzungen ab.
 
 #### API-Keys
 
 Siehe [API-Keys](#api-keys).
 
-#### Protokoll
+#### Wartung
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
 | Verlauf aufbewahren | 365 Tage | ältere Einträge werden gelöscht. 0 = für immer. |
+
+**Sichern und übertragen**: **Exportieren** speichert alle Einstellungen samt Kategorien als Datei, **Importieren** lädt so eine Datei. Passwörter, Tokens und Keys stehen nicht darin; beim Importieren bleiben die gespeicherten erhalten.
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
 | Container-Ausgabe | Normal | wie ausführlich `docker logs` schreibt (Normal, Ausführlich, Nur Warnungen) |
 
 Darunter die Protokolldatei, siehe [Protokoll](#protokoll).
@@ -726,7 +800,7 @@ Version, Lizenz, die externen Dienste, die SFDockL nutzen kann (TMDB, xREL, Plex
 
 ## Protokoll
 
-**Einstellungen → System → Protokoll** zeigt die letzten Zeilen der Protokolldatei, immer ausführlich – auch wenn die Container-Ausgabe auf „Normal“ steht. Das Protokoll ist immer auf Englisch.
+**Einstellungen → System → Wartung** zeigt die letzten Zeilen der Protokolldatei, immer ausführlich – auch wenn die Container-Ausgabe auf „Normal“ steht. Das Protokoll ist immer auf Englisch.
 
 ![Protokoll](../bilder/en/settings-log.png)
 
@@ -758,7 +832,7 @@ Externe Dienste werden nur genutzt, wenn du sie einschaltest, und bekommen so we
 | Dienst | Bekommt |
 |---|---|
 | xREL | den Release-Namen; für die Watchlist den Suchbegriff und die ID der Serie |
-| srrDB | den Release-Namen |
+| srrDB | den Release-Namen; beim Wiederherstellen der Original-RARs auch die CRC32 der Videodatei, wenn der Name dort unbekannt ist |
 | TMDB | die IMDb-ID oder Titel und Jahr; Poster lädt dein Browser von `image.tmdb.org` |
 | Plex | nur dein eigener Server, an plex.tv geht nichts |
 | Telegram, Webhook, MQTT | Name, Größe, Kategorie und Uploader eines Downloads |

@@ -195,13 +195,13 @@ These variables only apply on the **very first start**. After that, what is set 
 | `SFDOCKL_SFDL_PASSWORDS` | – | SFDL passwords, one per line |
 | `SFDOCKL_SFDL_PASSWORDS_FILE` | – | File with SFDL passwords, one per line, e.g. `/config/sfdl-passwords.txt` |
 
-All other settings live in the database and are changed in the interface. There is no configuration file to edit. To move them to another machine, use the “Back up and transfer” section under **Settings → System → Appearance**.
+All other settings live in the database and are changed in the interface. There is no configuration file to edit. To move them to another machine, use the “Back up and transfer” section under **Settings → System → Maintenance**.
 
 ### Proxy for web services
 
 SFDockL has two ways to use a proxy:
 
-- **SOCKS5 proxy in the interface** (**Settings → Downloads → Connection**, under “Advanced”): used for FTP and, with the **Via proxy** switch, also for MQTT and Telegram.
+- **SOCKS5 proxy in the interface** (**Settings → Downloads → Connection and speed**, under “Advanced”): used for FTP and, with the **Via proxy** switch, also for MQTT and Telegram.
 - **`HTTPS_PROXY`, `HTTP_PROXY` and `NO_PROXY` in the compose file**: used for all web services without a switch of their own, so xREL, TMDB, webhook, Plex and Telegram as long as **Via proxy** is off there. FTP and MQTT ignore these variables.
 
 ```yaml
@@ -228,8 +228,8 @@ There are two logs, both always in English:
 
 | Where | Content |
 |---|---|
-| Container output (`docker compose logs`) | as detailed as set under **Settings → System → Log → Container output** (default: Normal) |
-| `/config/logs/sfdockl.log` | always detailed, 5 files of 10 MB each, readable and downloadable in the interface under **Settings → System → Log** |
+| Container output (`docker compose logs`) | as detailed as set under **Settings → System → Maintenance → Container output** (default: Normal) |
+| `/config/logs/sfdockl.log` | always detailed, 5 files of 10 MB each, readable and downloadable in the interface under **Settings → System → Maintenance** |
 
 Server, port, user, password and folders from the SFDL files appear in **no** log. They are redacted (`••••`) before anything is written. Only file names stay visible.
 So you can safely share the log when you need help.
@@ -316,7 +316,7 @@ To restore: stop the container, replace the folder, start it.
 
 ## Building it yourself
 
-The Dockerfile is in the root of the repository. It builds in a Go container, the final image is based on `distroless/static` (debug variant with busybox: a small shell for troubleshooting, no package manager). On the host you only need Docker, no Go.
+The Dockerfile is in the root of the repository. It builds in a Go container, the final image is based on `distroless/static` (debug variant with busybox: a small shell for troubleshooting, no package manager). For the player it also contains `ffmpeg` and `ffprobe`: small, static and compiled from the official source during the build. The first build therefore takes a few minutes longer; after that this part comes from the cache. On the host you only need Docker, no Go.
 
 ```bash
 git clone https://github.com/<owner>/SFDockL.git

@@ -147,7 +147,7 @@ function card(s) {
 function details(s) {
   return html`<div class="wl-body">
     ${s.seasons.map((se) => html`<section class="wl-season">
-      <h4>${t("wl.season", { n: se.season })} <small>${se.have}/${se.total}</small></h4>
+      <h3>${t("wl.season", { n: se.season })} <small>${se.have}/${se.total}</small></h3>
       <div class="wl-eps">${se.episodes.map((e) => html`<span class="wl-ep ${e.state}" title="${ep(se.season, e.episode)} · ${t(`wl.state.${e.state}`)}">${two(e.episode)}</span>`)}</div>
       <div class="wl-rels">
         ${se.packs?.length ? group(t("wl.pack"), se.packs) : ""}

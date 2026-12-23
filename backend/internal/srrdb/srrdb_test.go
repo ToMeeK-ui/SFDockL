@@ -64,3 +64,38 @@ func TestIsVolume(t *testing.T) {
 		}
 	}
 }
+
+func TestFindByCRCAndSRR(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/search/archive-crc:0053CA13":
+			_, _ = w.Write([]byte(`{"results":[{"release":"A.Film-GRP"},{"release":"../evil"}],"resultsCount":2}`))
+		case "/dl/srr/A.Film-GRP":
+			_, _ = w.Write([]byte("iii"))
+		case "/dl/srr/Busy-GRP":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case "/dl/srr/None-GRP":
+			w.WriteHeader(http.StatusNotFound)
+		default:
+			_, _ = w.Write([]byte(`{"results":[],"resultsCount":0}`))
+		}
+	}))
+	defer srv.Close()
+	c := New("test")
+	c.Base, c.DLBase, c.Gap = srv.URL, srv.URL+"/dl", 0
+	ctx := context.Background()
+	if l, err := c.FindByCRC(ctx, 0x53CA13); err != nil || len(l) != 1 || l[0] != "A.Film-GRP" {
+		t.Fatalf("%v %v", l, err)
+	}
+	if l, err := c.FindByCRC(ctx, 1); err != nil || len(l) != 0 {
+		t.Fatalf("kein Treffer: %v %v", l, err)
+	}
+	if b, err := c.FetchSRR(ctx, "A.Film-GRP"); err != nil || string(b) != "iii" {
+		t.Fatalf("SRR: %q %v", b, err)
+	}
+	for name, want := range map[string]error{"None-GRP": ErrNotStored, "Busy-GRP": ErrLimited, "../x": ErrName} {
+		if _, err := c.FetchSRR(ctx, name); !errors.Is(err, want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

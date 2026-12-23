@@ -3,13 +3,15 @@
 
 import {
   html, th, str, icon, $, $$, mount, bytes, speed, duration, dateTime, time, hhmm, isZero,
-  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu, trapModal, setBar, copyText,
+  api, session, ApiError, toast, fail, ask, debounce, refText, setUnits, raw, pickMenu, trapModal, setBar, copyText, combo, comboField,
 } from "./lib.js";
 import { SECTIONS, MASK, NAV } from "./schema.js";
 import { markdown } from "./md.js";
 import { FLAGS } from "./flags.js";
 import { viewCreate } from "./create.js";
 import { viewWatchlist } from "./watchlist.js";
+import { resceneSlot, bindRescene, updateRescene, resceneEnded } from "./rescene.js";
+import { playSlot } from "./player.js";
 import { t, tIn, has, lang, locale, usePref } from "./i18n.js";
 
 const app = document.getElementById("app");
@@ -48,7 +50,7 @@ const STEPS = ["index", "download", "verify", "extract", "cleanup", "move"];
 // wbr: Release-Namen dürfen nach „.“, „_“ und „-“ umbrechen statt mitten im Wort.
 const wbr = (s) => html`${(s || "").split(/(?<=[._-])/).map((p) => html`${p}<wbr>`)}`;
 
-// isPick: angehalten nach dem Einlesen der Dateiliste („Erst nur die Dateiliste holen“).
+// isPick: angehalten nach dem Einlesen der Dateiliste („Erst Dateien auswählen“).
 const isPick = (j) => j.status === "paused" && !!j.meta?.pick;
 
 function statusText(j) {
@@ -198,7 +200,7 @@ function startApp() {
   if (!picks) { picks = true; pickMenu("select.catsel, .job-sort select, .sheet select[name=category]"); }
   mount(app, html`<div class="shell">
     <header class="top glass">
-      <div class="brand"><img src="logo/sfdockl-icon.svg" alt=""><span>SF<b>Dock</b><i>L</i></span></div>
+      <h1 class="brand"><a href="#/queue" title="${t("nav.queue")}"><img src="logo/sfdockl-icon.svg" alt=""><span>SF<b>Dock</b><i>L</i></span></a></h1>
       <div class="top-stats">
         <div class="stat speed"><b id="s-speed">0 B/s</b><span>${t("top.speed")}</span></div>
         <div class="stat"><b id="s-run">0</b><span>${t("top.running")}</span></div>
@@ -353,6 +355,7 @@ function startEvents() {
     if (r.ok) toast(th("sheet.moved_ok", { name: html`<b>${r.name}</b>`, target: r.target }), "ok", 6000);
     else toast(th("sheet.moved_failed", { name: html`<b>${r.name}</b>`, error: r.error }), "bad", 10000);
   });
+  es.addEventListener("rescene", (e) => resceneEnded(JSON.parse(e.data)));
   es.addEventListener("log", (e) => {
     const l = JSON.parse(e.data);
     if (state.sheet?.id === l.job_id) appendLog(l);
@@ -381,7 +384,7 @@ function onJob(j) {
     removeJob(j.id);
     histRowUpdate(j);
     // Während des Kopierens nur Balken und Zahlen erneuern, sonst springt die Ansicht jede Sekunde.
-    if (state.sheet?.id === j.id) { if (j.moving) updateSheetMove(j); else fillSheet(j.id); }
+    if (state.sheet?.id === j.id) { if (j.moving) updateSheetMove(j); else if (!updateRescene(state.sheet.el, j)) fillSheet(j.id); }
     hist.cache = null;
     return;
   }
@@ -439,7 +442,7 @@ function removeJob(id) {
   state.files.delete(id);
   if (state.open.delete(id)) saveOpen();
   state.order = state.order.filter((x) => x !== id);
-  $(`.job[data-id="${id}"]`)?.remove();
+  keepFocus($("#jobs"), () => $(`.job[data-id="${id}"]`)?.remove());
   updateStats();
   if (!state.order.length) renderQueue(true);
   else refreshJobs();
@@ -474,10 +477,10 @@ function renderQueue(full) {
       ${t("queue.empty_text")}</div>`);
     return;
   }
-  if (full) {
+  if (full) keepFocus(box, () => {
     box.innerHTML = "";
     for (const id of shown()) renderJob(state.jobs.get(id));
-  }
+  });
 }
 
 function jobActions(j, i, n) {
@@ -601,6 +604,9 @@ async function setCategory(sel, j) {
   } catch (e) {
     sel.value = sel.dataset.cur;
     fail(e);
+  } finally {
+    // Zurück auf das (vielleicht neu gebaute) Feld, wenn der Fokus inzwischen nirgends liegt.
+    if (!touch() && document.activeElement === document.body) $(`select.catsel[data-id="${id}"]`)?.focus({ preventScroll: true });
   }
 }
 
@@ -644,9 +650,51 @@ function jobMeta(j) {
   return parts;
 }
 
+// keepFocus: Live-Updates bauen Karten und Verlaufszeilen neu. Lag der Fokus darin, bekommt ihn danach dasselbe
+// Bedienelement, sonst sein Gegenstück (Pause → Fortsetzen) oder der Name. Ist die Karte weg, der Name der nächsten.
+const TWIN = { pause: "resume", resume: "pause", up: "down", down: "up" };
+
+function keepFocus(box, draw) {
+  const f = box?.contains(document.activeElement) ? document.activeElement : null;
+  const card = f && [...box.children].find((c) => c.dataset.id && c.contains(f));
+  if (!card) return draw();
+  const id = card.dataset.id, pos = [...box.children].indexOf(card), act = f.dataset.act;
+  const pre = f.closest(".job-sort") ? ".job-sort " : "";
+  const want = f.dataset.tmdb ? `[data-tmdb="${f.dataset.tmdb}"]` : act ? `${pre}[data-act="${act}"]`
+    : f.matches("select") ? (pre ? `${pre}> select` : "select.catsel") : f.matches("a[download]") ? "a[download]" : "";
+  draw();
+  if (document.activeElement && document.activeElement !== document.body) return; // Fokus noch da oder bewusst woanders
+  const same = box.querySelector(`:scope > [data-id="${id}"]`);
+  const to = same || box.children[Math.min(pos, box.children.length - 1)];
+  if (!to) return;
+  const el = (same && ((want && $(want, to)) || (TWIN[act] && $(`[data-act="${TWIN[act]}"]`, to)))) || $(".job-name, .title", to);
+  el?.focus({ preventScroll: true });
+}
+
+const touch = () => !matchMedia("(pointer: fine)").matches;
+
+// drawMeta: Chips und Auswahl nur bei Änderungen neu bauen, die Zahlen dahinter immer. Ein offenes
+// Auswahlfeld bleibt stehen (auf Touch-Geräten ist nicht zu sehen, ob die Liste offen ist: dort jedes mit Fokus).
+function drawMeta(meta, j) {
+  const [tags, ...rest] = jobMeta(j).map((p) => str(p));
+  const old = $(".tags", meta), sel = old && $("select", old);
+  const busy = sel && sel === document.activeElement && (touch() || sel.getAttribute("aria-expanded") === "true");
+  if (old && (busy || (meta.tagsHtml === tags && (!sel || sel.value === sel.dataset.cur)))) {
+    while (old.nextSibling) old.nextSibling.remove();
+    old.insertAdjacentHTML("afterend", rest.join(""));
+    return;
+  }
+  meta.tagsHtml = tags;
+  meta.innerHTML = tags + rest.join("");
+}
+
 function renderJob(j) {
+  if (j) keepFocus($("#jobs"), () => drawJob(j));
+}
+
+function drawJob(j) {
   const box = $("#jobs");
-  if (!box || !j) return;
+  if (!box) return;
   if (box.querySelector(".empty")) box.innerHTML = "";
   const i = state.order.indexOf(j.id);
   let el = box.querySelector(`.job[data-id="${j.id}"]`);
@@ -674,8 +722,7 @@ function renderJob(j) {
     $(".job-actions", el).innerHTML = str(jobActions(j, i, state.order.length));
   }
   setBar($(".bar i", el), percent(j));
-  const meta = $(".job-meta", el);
-  if (!(document.activeElement?.tagName === "SELECT" && meta.contains(document.activeElement))) meta.innerHTML = str(html`${jobMeta(j)}`);
+  drawMeta($(".job-meta", el), j);
   const err = $(".err", el);
   const msg = j.status === "waiting" || j.status === "paused" ? jobError(j) : "";
   err.hidden = !msg;
@@ -968,14 +1015,14 @@ window.addEventListener("paste", (e) => {
 
 // Fertiger Download: andere Kategorie wählen, die Dateien werden sofort verschoben.
 function resortSection(j) {
-  if (j.status !== "done" || !j.target || !state.settings?.sort?.enabled) return "";
+  if (j.status !== "done" || !j.target || j.rescene || !state.settings?.sort?.enabled) return "";
   if (j.moving) {
-    return html`<section class="rs-move"><h4>${t("sheet.resort")}</h4>
+    return html`<section class="rs-move"><h3>${t("sheet.resort")}</h3>
       <div class="bar mv"><i data-p="${mvPercent(j)}"></i></div>
       <div class="job-meta rs-meta">${mvMeta(j)}</div>
       <div class="actions resort"><button type="button" disabled class="rs-busy">${icon("folder")} ${t("sheet.resort_busy", { p: Math.floor(mvPercent(j)) })}</button></div></section>`;
   }
-  return html`<section><h4>${t("sheet.resort")}</h4><p class="hint">${t("sheet.resort_hint")}</p>
+  return html`<section><h3>${t("sheet.resort")}</h3><p class="hint">${t("sheet.resort_hint")}</p>
     <div class="actions resort"><select id="rs" aria-label="${t("sheet.resort")}"><option value="">${t("job.sort_none")}</option>
       ${catNames().map((n) => html`<option value="${n}" ${n === j.category ? "selected" : ""}>${n}</option>`)}</select>
     <button type="button" data-act="resort">${icon("folder")} ${t("sheet.resort_ok")}</button></div>
@@ -1067,6 +1114,38 @@ function closeSheet() {
   back?.focus({ preventScroll: true });
 }
 
+// Getippte, noch nicht gespeicherte Werte der Formulare im Detailfenster, je Feldname. Der Uploader wechselt mit
+// dem Ende des Downloads von #ed nach #upl, sein Text soll das überstehen.
+function sheetDraft(root) {
+  const d = new Map();
+  for (const el of $$("#upl [name], #ed [name]", root)) {
+    const was = el.tagName === "SELECT" ? ([...el.options].find((o) => o.defaultSelected) || el.options[0])?.value : el.defaultValue;
+    if (el.value !== was) d.set(el.name, el.value);
+  }
+  return d;
+}
+
+function applyDraft(root, d) {
+  for (const el of $$("#upl [name], #ed [name]", root)) {
+    const v = d.get(el.name);
+    if (v === undefined || (el.tagName === "SELECT" && ![...el.options].some((o) => o.value === v))) continue;
+    el.value = v;
+  }
+}
+
+// Nach dem Speichern gilt der Inhalt als Ausgangswert, sonst hielte sheetDraft ihn weiter für ungespeichert.
+function settleForm(form, sent) {
+  for (const el of $$("[name]", form)) {
+    if (!(el.name in sent)) continue;
+    if (el.tagName !== "SELECT" && el.value !== sent[el.name] && el.value.trim() === sent[el.name]) el.value = sent[el.name];
+    if (el.tagName === "SELECT") for (const o of el.options) o.defaultSelected = o.value === String(sent[el.name]);
+    else el.defaultValue = sent[el.name];
+  }
+}
+
+// uploaderField steht je Detailfenster genau einmal: offen im Formular „Bearbeiten“, beendet beim Speedreport.
+const uploaderField = (j) => comboField({ id: "upl-name", name: "uploader", label: t("sheet.uploader"), value: j.uploader, placeholder: t("sheet.uploader_ph") });
+
 async function fillSheet(id) {
   let d;
   try { d = await api("GET", `/jobs/${id}`); } catch (e) { fail(e); return closeSheet(); }
@@ -1081,24 +1160,28 @@ async function fillSheet(id) {
   if (state.sheet !== s) return;
   // Fokus über das Neuzeichnen retten (Live-Updates), beim ersten Mal auf den Titel.
   const f = s.el.contains(document.activeElement) ? document.activeElement : null;
-  const again = f && (f.id ? `#${f.id}` : f.dataset.act ? `[data-act="${f.dataset.act}"]` : "");
+  const again = f && (f.id ? `#${f.id}` : f.dataset.act ? `[data-act="${f.dataset.act}"]` : f.form?.id && f.name ? `#${f.form.id} [name="${f.name}"]` : "");
+  const caret = f && f.tagName === "INPUT" && f.type === "text" ? [f.selectionStart, f.selectionEnd, f.selectionDirection] : null;
+  const draft = sheetDraft(s.el);
+  const names = s.combo?.state();
+  s.combo?.close();
   mount(s.el, html`
     <div class="toolbar"><span class="c">${chip(j)}</span><div class="grow"></div>
       ${isPick(j) ? html`<button class="primary" data-act="start">${icon("play")} ${t("sheet.pick_start")}</button>` : ""}
       ${j.status === "review" ? html`<button class="primary" data-act="sort">${icon("folder")} ${t("job.sort")}</button>` : ""}
       ${j.error_kind === "verify" && j.step === "verify" && (j.status === "failed" || j.status === "waiting") ? html`<button class="primary" data-act="accept" title="${t("sheet.accept_hint")}">${icon("folder")} ${t("sheet.accept")}</button>` : ""}
       ${done && j.status !== "done" ? html`<button data-act="retry">${icon("retry")} ${t("sheet.retry")}</button>` : ""}
-      ${done && !j.moving ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
+      ${done && !j.moving && !j.rescene ? html`<button class="danger" data-act="delete">${icon("trash")} ${t("common.remove")}</button>` : ""}
       <button class="icon" data-act="close" title="${t("common.close")}" aria-label="${t("common.close")}">${icon("x")}</button></div>
     <h2 class="nm" id="sheet-nm" tabindex="-1">${wbr(j.name)}</h2>
     <div class="bar ${j.status}"><i data-p="${percent(j)}"></i></div>
     ${j.error ? html`<p class="err">${jobError(j)}</p>` : ""}
-    <section><h4>${t("sheet.overview")}</h4><div class="kv">
+    <div class="actions" id="play" hidden></div>
+    <section><h3>${t("sheet.overview")}</h3><div class="kv">
       ${j.bytes_total ? html`<span>${t("sheet.size")}</span><div class="sz">${t("job.size", { done: bytes(j.bytes_done), total: bytes(j.bytes_total) })}</div>` : ""}
       ${j.files_total ? html`<span>${t("sheet.files")}</span><div>${j.files_done}/${j.files_total}</div>` : ""}
       <span>${t("sheet.server")}</span><div>${j.host || "–"}</div>
       <span>${t("sheet.source")}</span><div>${sourceText(j.source)}${j.sfdl_name ? html` · <span class="mono">${j.sfdl_name}</span>` : ""}</div>
-      ${j.uploader ? html`<span>${t("sheet.uploader")}</span><div>${j.uploader}</div>` : ""}
       ${j.description ? html`<span>${t("sheet.description")}</span><div>${j.description}</div>` : ""}
       <span>${t("sheet.created")}</span><div>${dateTime(j.created)}</div>
       ${!isZero(j.finished) ? html`<span>${t("sheet.finished")}</span><div>${dateTime(j.finished)}</div>` : ""}
@@ -1110,18 +1193,23 @@ async function fillSheet(id) {
       ${j.attempts ? html`<span>${t("sheet.attempts")}</span><div>${j.attempts}</div>` : ""}
     </div></section>
     ${xrelSection(j.xrel)}
-    ${sceneSection(j)}
     ${resortSection(j)}
-    ${!done ? html`<section><h4>${t("sheet.edit")}</h4><form id="ed" class="grid2">
+    ${!done ? html`<section><h3>${t("sheet.edit")}</h3><form id="ed" class="grid2">
       <label><span>${t("sheet.name")}</span><input name="name" value="${j.name}" maxlength="300"></label>
+      ${uploaderField(j)}
       ${j.status === "review"
         ? html`<label><span>${t("sheet.category")}</span><select name="category"><option value="">${t("job.sort_none")}</option>${catOptions(j.category)}</select></label>`
         : html`<label><span>${t("sheet.category")}</span><input name="category" value="${j.category}" placeholder="${t("sheet.category_ph")}" list="cats"></label>`}
       <label><span>${t("sheet.priority")}</span><select name="priority">${[5, 1, 0, -1, -5].map((p) => html`<option value="${p}" ${p === j.priority ? "selected" : ""}>${t(`prio.${p}`)}</option>`)}</select></label>
-      <label><span>${t("sheet.own_target")}</span><input name="target" value="${j.target}" placeholder="${t("sheet.target_ph")}"></label>
-      <div class="actions span2"><button class="${j.status === "review" ? "" : "primary"}" type="submit">${icon("check")} ${t("common.save")}</button></div>
+      <label class="span2"><span>${t("sheet.own_target")}</span><input name="target" value="${j.target}" placeholder="${t("sheet.target_ph")}"></label>
+      <div class="actions span2"><button id="ed-ok" class="${j.status === "review" ? "" : "primary"}" type="submit">${icon("check")} ${t("common.save")}</button></div>
     </form><datalist id="cats">${catNames().map((n) => html`<option value="${n}"></option>`)}</datalist></section>` : ""}
-    ${files.length ? html`<section><h4>${t("sheet.files_n", { n: files.length })}</h4>
+    ${done ? html`<section>${d.speedreport ? html`<h3>${t("sheet.speedreport")}</h3>` : ""}
+      <form id="upl" class="inline-form">${uploaderField(j)}<button id="upl-ok" type="submit">${icon("check")} ${t("common.save")}</button></form>
+      ${d.speedreport ? html`<textarea id="sr" class="mono" readonly rows="${Math.min(12, d.speedreport.split("\n").length + 1)}">${d.speedreport}</textarea>
+      <div class="actions"><button type="button" data-act="sr-copy">${icon("copy")} ${t("common.copy")}</button>
+      <a class="btn" href="/api/v1/jobs/${j.id}/speedreport?download=1" download>${icon("download")} ${t("common.download")}</a></div>` : ""}</section>` : ""}
+    ${files.length ? html`<section><h3>${t("sheet.files_n", { n: files.length })}</h3>
       ${pickable ? html`<p class="hint">${t("sheet.files_hint")}</p>` : ""}
       <div class="files">${files.map((f) => html`<label class="file">
         <input type="checkbox" data-f="${f.id}" ${f.selected ? "checked" : ""} ${pickable ? "" : "disabled"}>
@@ -1129,19 +1217,21 @@ async function fillSheet(id) {
         <span class="chip ${f.status === "done" ? "done" : f.status === "failed" ? "failed" : f.status === "active" ? "running" : ""}">${bytes(f.size)}</span>
       </label>`)}</div>
       ${isPick(j) ? html`<div class="actions"><button class="primary" data-act="start">${icon("play")} ${t("sheet.pick_start")}</button></div>` : ""}</section>` : ""}
-    ${d.speedreport ? html`<section><h4>${t("sheet.speedreport")}</h4>
-      <form id="upl" class="inline-form"><label class="grow"><span>${t("sheet.uploader")}</span><input name="uploader" value="${j.uploader}" maxlength="200" placeholder="${t("sheet.uploader_ph")}"></label>
-        <button type="submit">${icon("check")} ${t("common.save")}</button></form>
-      <textarea id="sr" class="mono" readonly rows="${Math.min(12, d.speedreport.split("\n").length + 1)}">${d.speedreport}</textarea>
-      <div class="actions"><button type="button" data-act="sr-copy">${icon("copy")} ${t("common.copy")}</button>
-      <a class="btn" href="/api/v1/jobs/${j.id}/speedreport?download=1" download>${icon("download")} ${t("common.download")}</a></div></section>` : ""}
-    <section><h4>${t("sheet.log")}</h4><div class="log" id="log">${(d.logs || []).map(logLine)}</div></section>`);
+    ${sceneSection(j)}
+    <section><h3>${t("sheet.log")}</h3><div class="log" id="log">${(d.logs || []).map(logLine)}</div></section>`);
+  bindRescene(s.el, j);
+  playSlot($("#play", s.el), j);
   const log = $("#log", s.el);
   log.scrollTop = log.scrollHeight;
+  applyDraft(s.el, draft);
+  s.combo = combo($(".combo", s.el), () => api("GET", "/uploaders"));
   if (f || !s.focused) {
-    ((again && $(again, s.el)) || $("#sheet-nm", s.el)).focus({ preventScroll: !!f });
+    const el = (again && $(again, s.el)) || $("#sheet-nm", s.el);
+    el.focus({ preventScroll: !!f });
+    if (caret && el.tagName === "INPUT") el.setSelectionRange(...caret);
     s.focused = true;
   }
+  s.combo.restore(names);
 
   s.el.onclick = async (e) => {
     const b = e.target.closest("button[data-act]");
@@ -1185,26 +1275,25 @@ async function fillSheet(id) {
       }
     } catch (err) { fail(err); }
   };
-  const upl = $("#upl", s.el);
-  if (upl) upl.onsubmit = async (e) => {
-    e.preventDefault();
-    const was = j.uploader || "";
-    const now = upl.uploader.value.trim();
-    if (now === was) return;
-    try {
-      await api("PATCH", `/jobs/${id}`, { uploader: now });
-      toast(t("sheet.uploader_saved"));
-      return fillSheet(id);
-    } catch (err) { fail(err); }
-  };
   const rs = $("#rs", s.el);
   if (rs) rs.onchange = () => resortPlan(id, rs, j.category);
-  const ed = $("#ed", s.el);
-  if (ed) ed.onsubmit = async (e) => {
+  // Gespeichert wird nur, was hier geändert wurde: Was der Server inzwischen selbst geändert hat, bleibt.
+  const form = $("#ed, #upl", s.el);
+  form.onsubmit = async (e) => {
     e.preventDefault();
+    s.combo.close();
+    const sent = {};
+    for (const k of sheetDraft(s.el).keys()) {
+      const el = form.elements[k];
+      const v = el.value.trim();
+      if (el.tagName === "SELECT" || v !== el.defaultValue) sent[k] = k === "priority" ? +v : v;
+    }
     try {
-      await api("PATCH", `/jobs/${id}`, { name: ed.name.value.trim(), category: ed.category.value.trim(), priority: +ed.priority.value, target: ed.target.value.trim() });
-      toast(t("common.saved"));
+      if (Object.keys(sent).length) await api("PATCH", `/jobs/${id}`, sent);
+      toast(t(d.speedreport && "uploader" in sent ? "sheet.uploader_saved" : "common.saved"));
+      const cur = $("#ed, #upl", s.el); // inzwischen vielleicht neu gezeichnet
+      if (cur) settleForm(cur, sent);
+      if (state.sheet === s) return fillSheet(id);
     } catch (err) { fail(err); }
   };
   for (const c of $$("input[data-f]", s.el)) {
@@ -1217,12 +1306,12 @@ async function fillSheet(id) {
 // Angaben von xREL. Links kommen nur auf xrel.to (prüft der Server), Bilder gibt es bewusst nicht.
 function xrelSection(x) {
   if (!x) return "";
-  if (x.not_found) return html`<section><h4>${t("sheet.xrel")}</h4><p class="hint">${t("sheet.xrel_none")}</p></section>`;
+  if (x.not_found) return html`<section><h3>${t("sheet.xrel")}</h3><p class="hint">${t("sheet.xrel_none")}</p></section>`;
   const a = (href, text) => (href ? html`<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>` : text);
   const two = (n) => String(n).padStart(2, "0");
   const ep = `${x.season ? `S${two(x.season)}` : ""}${x.episode ? `E${two(x.episode)}` : ""}`;
   const rating = x.rating ? x.rating.toLocaleString(locale, { maximumFractionDigits: 1 }) : "";
-  return html`<section><h4>${t("sheet.xrel")}</h4><div class="kv">
+  return html`<section><h3>${t("sheet.xrel")}</h3><div class="kv">
     ${x.title ? html`<span>${t("sheet.xrel_title")}</span><div>${a(x.title_link, x.title)}${x.type ? ` · ${x.type}` : ""}</div>` : ""}
     ${rating ? html`<span>${t("sheet.xrel_rating")}</span><div>${t("sheet.xrel_votes", { rating, votes: x.votes || 0 })}</div>` : ""}
     ${x.genre ? html`<span>${t("sheet.xrel_genre")}</span><div>${x.genre}</div>` : ""}
@@ -1240,16 +1329,18 @@ function xrelSection(x) {
 // Prüfung gegen srrDB: Ergebnis, fehlende Teile, nachgeholte Dateien.
 function sceneSection(j) {
   const s = j.meta?.scene;
-  if (!s) return "";
-  const link = html`<a href="https://www.srrdb.com/release/details/${encodeURIComponent(j.name)}" target="_blank" rel="noopener noreferrer">${t("sheet.scene_link")}</a>`;
+  if (!s) return j.status === "done" ? html`<section hidden data-only="1"><h3>${t("sheet.scene")}</h3>${resceneSlot()}</section>` : "";
+  const found = j.meta?.rescene?.release || ""; // per CRC32 gefunden, wenn srrDB den Namen des Jobs nicht kennt
+  const known = s.state !== "unknown" || !!found;
+  const link = html`<a href="https://www.srrdb.com/release/details/${encodeURIComponent(s.state === "unknown" ? found : j.name)}" target="_blank" rel="noopener noreferrer">${t("sheet.scene_link")}</a>`;
   const more = (s.missing_n || 0) - (s.missing || []).length;
-  return html`<section><h4>${t("sheet.scene")}</h4><div class="kv">
-    <span>${t("sheet.scene_state")}</span><div>${t(`sheet.scene_${["ok", "bad", "incomplete", "other"].includes(s.state) ? s.state : "unknown"}`)}</div>
+  return html`<section><h3>${t("sheet.scene")}</h3><div class="kv">
+    <span>${t("sheet.scene_state")}</span><div>${found && s.state === "unknown" ? t("sheet.scene_found", { release: found }) : t(`sheet.scene_${["ok", "bad", "incomplete", "other"].includes(s.state) ? s.state : "unknown"}`)}</div>
     ${s.ok ? html`<span>${t("sheet.scene_files")}</span><div>${t("sheet.scene_files_n", { ok: s.ok, what: t(s.packed ? "sheet.scene_packed" : "sheet.scene_unpacked") })}</div>` : ""}
     ${s.missing?.length ? html`<span>${t("sheet.scene_missing")}</span><div class="mono">${s.missing.join(", ")}${more > 0 ? ` ${t("sheet.scene_more", { n: more })}` : ""}</div>` : ""}
     ${s.restored?.length ? html`<span>${t("sheet.scene_restored")}</span><div class="mono">${s.restored.join(", ")}</div>` : ""}
-    ${s.state !== "unknown" ? html`<span></span><div>${link}</div>` : ""}
-  </div></section>`;
+    ${known ? html`<span></span><div>${link}</div>` : ""}
+  </div>${resceneSlot()}</section>`;
 }
 
 function updateSheetHead(j) {
@@ -1261,6 +1352,7 @@ function updateSheetHead(j) {
   if (i) setBar(i, percent(j));
   const sz = $(".sz", el);
   if (sz) sz.textContent = t("job.size", { done: bytes(j.bytes_done), total: bytes(j.bytes_total) });
+  playSlot($("#play", el), j);
 }
 
 const logLine = (l) => html`<div class="${l.level}"><time>${time(l.time)}</time><span>${refText(l.ref, l.msg)}</span></div>`;
@@ -1411,7 +1503,7 @@ function histRowUpdate(j) {
   if (!row) return;
   const tmp = document.createElement("div");
   mount(tmp, histRow(j));
-  row.replaceWith(tmp.firstElementChild);
+  keepFocus(row.parentElement, () => row.replaceWith(tmp.firstElementChild));
 }
 
 // histStats: große Zahlen und die letzten 12 Monate als Balken (Datenmenge).
@@ -1445,8 +1537,9 @@ function avgSpeed(j) {
 
 async function viewSettings(main, sub) {
   // Alte Adressen (#/settings/verify …) führen zur Seite, auf der der Bereich jetzt steht.
-  const sec = SECTIONS.find((s) => s.key === sub || s.parts.some((p) => p.key === sub)) || SECTIONS[0];
-  const own = ["account", "keys", "passwords", "about"].includes(sub);
+  const page = sub === "account" ? "security" : sub; // das Passwort steht jetzt auf der Seite „Sicherheit“
+  const sec = SECTIONS.find((s) => s.key === page) || SECTIONS.find((s) => s.parts.some((p) => p.key === page)) || SECTIONS[0];
+  const own = ["keys", "passwords", "about"].includes(sub);
   const cur = own ? sub : sec.key;
   const label = (k) => SECTIONS.find((s) => s.key === k)?.title || t(`set.${k}`);
   mount(main, html`<div class="settings">
@@ -1457,22 +1550,35 @@ async function viewSettings(main, sub) {
       ${g.items.map((k) => html`<option value="${k}" ${k === cur ? "selected" : ""}>${label(k)}</option>`)}</optgroup>`)}</select>
     <div class="panel glass" id="panel"><div class="empty">${t("common.loading")}</div></div></div>`);
   $("#side-sel").onchange = (e) => { location.hash = `#/settings/${e.target.value}`; };
-  if (sub === "account") return accountPanel($("#panel"));
   if (sub === "keys") return keysPanel($("#panel"));
   if (sub === "passwords") return viewPasswords($("#panel"));
   if (sub === "about") return aboutPanel($("#panel"));
   try { state.settings = await api("GET", "/settings"); } catch (e) { return fail(e); }
   settingsPanel($("#panel"), sec);
+  if (sub === "account") $("#pw-sec").scrollIntoView();
 }
 
 // fieldLabel: Name und Hilfe links neben einem Feld, als echtes <label> (Screenreader, Klick wählt das Feld).
 // Die Hilfe hängt describe() danach per aria-describedby an das Feld.
-function fieldLabel(id, label, help) {
-  return html`<div class="lbl"><label for="${id}"><b>${label}</b></label>${help ? html`<span id="${id}-h">${help}</span>` : ""}</div>`;
+function fieldLabel(id, label, help, extra = "") {
+  return html`<div class="lbl"><label for="${id}"><b>${label}</b></label>${help ? html`<span id="${id}-h">${help}</span>` : ""}${extra}</div>`;
 }
 
 function describe(root) {
   for (const h of $$(".lbl > span[id$='-h']", root)) document.getElementById(h.id.slice(0, -2))?.setAttribute("aria-describedby", h.id);
+}
+
+// Knopf neben einem gespeicherten Geheimnis: leert es, wirksam erst mit „Speichern“.
+const secretClear = (v, label) => (v === MASK ? html`<button type="button" class="icon danger" data-clear title="${t("set.secret_clear")}" aria-label="${t("set.secret_clear")}: ${label}">${icon("trash")}</button>` : "");
+
+function clearSecret(b) {
+  const el = b.previousElementSibling;
+  el.value = "";
+  el.dataset.secret = "0";
+  el.placeholder = t("set.secret_cleared");
+  b.hidden = true;
+  el.focus();
+  el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 function fieldControl(f, v, id) {
@@ -1486,8 +1592,8 @@ function fieldControl(f, v, id) {
     case "textarea":
       return html`<textarea id="${id}" spellcheck="false" placeholder="${f.placeholder || ""}" rows="${f.placeholder ? 10 : 3}">${v}</textarea>`;
     case "secret":
-      if (f.multiline) return html`<textarea id="${id}" spellcheck="false" placeholder="${v === MASK ? t("set.secret_ph") : ""}" data-secret="${v === MASK ? 1 : 0}"></textarea>`;
-      return html`<input id="${id}" type="password" autocomplete="off" placeholder="${v === MASK ? t("set.secret_ph") : ""}" data-secret="${v === MASK ? 1 : 0}">`;
+      if (f.multiline) return html`<textarea id="${id}" spellcheck="false" placeholder="${v === MASK ? t("set.secret_ph") : ""}" data-secret="${v === MASK ? 1 : 0}"></textarea>${secretClear(v, f.label)}`;
+      return html`<input id="${id}" type="password" autocomplete="off" placeholder="${v === MASK ? t("set.secret_ph") : ""}" data-secret="${v === MASK ? 1 : 0}">${secretClear(v, f.label)}`;
     case "path":
       return html`<input id="${id}" value="${v}" class="mono" spellcheck="false">`;
     default:
@@ -1495,15 +1601,28 @@ function fieldControl(f, v, id) {
   }
 }
 
+// Auswahl aus zwei Schaltern (pair in schema.js): „Erst Dateien auswählen“ geht vor, wie beim Hinzufügen im Server.
+const pairValue = ([paused, pick], vals) => (vals[pick] ? "pick" : vals[paused] ? "paused" : "start");
+const pairOut = ([paused, pick], v) => ({ [paused]: v === "paused", [pick]: v === "pick" });
+
+// Ist der Dienst unter „Benachrichtigung“ eingerichtet (needs in schema.js)?
+function serviceOn(name) {
+  const s = state.settings;
+  return { telegram: s.telegram?.enabled, mqtt: s.notify?.mqtt, webhook: s.notify?.webhook }[name];
+}
+
 function settingsPanel(panel, sec) {
   const wide = (f) => f.type === "textarea" || f.multiline;
   const part = (p) => {
     const sk = p.section || p.key;
-    const vals = state.settings[sk] || {};
-    const row = (f) => html`<div class="field ${wide(f) ? "wide" : ""}" data-k="${sk}.${f.key}" ${f.when ? html`data-when="f-${sk}-${f.when}"` : ""}>
-      ${fieldLabel(`f-${sk}-${f.key}`, f.label, f.help)}
-      <div class="ctl">${fieldControl(f, vals[f.key], `f-${sk}-${f.key}`)}</div>
+    const row = (f) => {
+      const id = `f-${f.sec}-${f.key}`, vals = state.settings[f.sec] || {};
+      const need = f.needs && !serviceOn(f.needs) ? html`<a class="need" href="#/settings/notify">${t("set.need_notify")}</a>` : "";
+      return html`<div class="field ${wide(f) ? "wide" : ""}" data-k="${f.sec}.${f.key}" ${f.when ? html`data-when="f-${f.sec}-${f.when}"` : ""}>
+      ${fieldLabel(id, f.label, f.help, need)}
+      <div class="ctl">${fieldControl(f, f.pair ? pairValue(f.pair, vals) : vals[f.key], id)}</div>
     </div>`;
+    };
     const main = p.fields.filter((f) => !f.adv), adv = p.fields.filter((f) => f.adv);
     const body = html`${p.key === "telegram" ? tgGuide() : ""}
     ${p.key === "mqtt" ? html`<p class="mq-st" id="mq-st"></p>` : ""}${p.key === "telegram" ? html`<p class="mq-st" id="tg-st"></p>` : ""}
@@ -1512,19 +1631,23 @@ function settingsPanel(panel, sec) {
     ${p.test ? html`<div class="test-row" ${p.testWhen ? html`data-when="f-${sk}-${p.testWhen}"` : ""}>
       <button type="button" data-test="${p.test}">${icon("play")} ${t("set.test")}</button>
       <div class="test-out" id="t-${p.test}" aria-live="polite"></div></div>` : ""}`;
-    if (sec.cards) return html`<section class="set-card glass"><h4>${p.title}</h4><p class="hint">${p.text}</p>${body}</section>`;
-    return html`${p.head ? html`<h4>${p.title}</h4><p class="hint">${p.text}</p>` : ""}${body}`;
+    if (sec.cards) return html`<section class="set-card glass"><h3>${p.title}</h3><p class="hint">${p.text}</p>${body}</section>`;
+    return html`${p.head ? html`<h3>${p.title}</h3><p class="hint">${p.text}</p>` : ""}${body}`;
   };
-  mount(panel, html`<h3>${sec.title}</h3><p>${sec.text}</p>
-    <form id="sf" class="${sec.cards ? "cards" : ""}">${sec.parts.map(part)}
-    ${sec.key === "sort" ? html`<div class="cats-ed" id="cats" data-when="f-sort-enabled"></div>` : ""}
+  // Eigene Teile, die auf der Seite direkt nach einem Bereich stehen.
+  const after = {
+    sort: html`<div class="cats-ed" id="cats" data-when="f-sort-enabled"></div>`,
+    history: html`<section class="backup"><h3>${t("bk.title")}</h3><p class="hint">${t("bk.text")}</p>
+      <div class="bk-row"><a class="btn" href="/api/v1/settings/export" download>${icon("download")} ${t("bk.export")}</a>
+      <button type="button" id="bk-btn">${icon("upload")} ${t("bk.import")}</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div></section>`,
+  };
+  mount(panel, html`<h2>${sec.title}</h2><p>${sec.text}</p>
+    <form id="sf" class="${sec.cards ? "cards" : ""}">${sec.parts.map((p) => html`${part(p)}${after[p.key] || ""}`)}
     <div class="savebar glass" id="sb" hidden><span class="grow">${t("set.unsaved")}</span>
       <button type="button" id="s-reset">${t("set.discard")}</button><button class="primary" type="submit">${icon("check")} ${t("common.save")}</button></div>
     </form>${sec.key === "log" ? html`<div class="logfile" id="logf"></div>` : ""}
     ${sec.key === "paths" ? html`<section class="workdir" id="wd"></section>` : ""}
-    ${sec.key === "general" ? html`<section class="backup"><h4>${t("bk.title")}</h4><p class="hint">${t("bk.text")}</p>
-      <div class="bk-row"><a class="btn" href="/api/v1/settings/export" download>${icon("download")} ${t("bk.export")}</a>
-      <button type="button" id="bk-btn">${icon("upload")} ${t("bk.import")}</button><input type="file" id="bk-file" accept=".json,application/json" hidden></div></section>` : ""}`);
+    ${sec.key === "security" ? html`<section class="pw-sec" id="pw-sec"></section>` : ""}`);
   describe(panel);
   const form = $("#sf", panel);
   // Speedreport: grau die Standardvorlage und der Standard-Dank in der gewählten Berichtssprache.
@@ -1535,22 +1658,30 @@ function settingsPanel(panel, sec) {
     if (["de", "en"].some((l) => th.value === tIn(l, "sr.thanks"))) th.value = tIn(srLang.value, "sr.thanks");
   };
   if (srLang) { srDefaults(); srLang.addEventListener("change", srDefaults); }
-  form.oninput = form.onchange = () => { $("#sb", panel).hidden = false; syncWhen(form); };
+  form.oninput = form.onchange = (e) => {
+    if (e.target.id === "bk-file") return; // Import ist keine Änderung am Formular
+    $("#sb", panel).hidden = false;
+    syncWhen(form);
+  };
   syncWhen(form);
   $("#s-reset", panel).onclick = () => settingsPanel(panel, sec);
   const cats = sec.key === "sort" ? categoryEditor($("#cats", form), form, panel, sec.parts[0]) : null;
   if (sec.key === "log") logPanel($("#logf", panel));
   if (sec.key === "paths") workPanel($("#wd", panel));
+  if (sec.key === "security") passwordPanel($("#pw-sec", panel));
   if (sec.key === "notify") { mqttStatus($("#mq-st", panel)); tgStatus($("#tg-st", panel)); }
   // Alle Einstellungen mit den Werten dieser Seite (zum Speichern und für die Test-Knöpfe).
   const collect = () => {
     const next = structuredClone(state.settings);
-    for (const p of sec.parts) Object.assign(next[p.section || p.key], readSection(p, form));
+    for (const p of sec.parts) {
+      for (const sk of new Set(p.fields.map((f) => f.sec))) Object.assign(next[sk], readSection(p, form, sk));
+    }
     if (cats) next.sort.categories = cats.list;
     return next;
   };
+  for (const b of $$("button[data-clear]", form)) b.onclick = () => clearSecret(b);
   for (const b of $$("button[data-test]", form)) b.onclick = () => runTest(b, form, collect());
-  if (sec.key === "general") {
+  if (sec.key === "log") {
     $("#bk-btn", panel).onclick = () => $("#bk-file", panel).click();
     $("#bk-file", panel).onchange = (e) => importSettings(e.target, panel, sec);
   }
@@ -1621,12 +1752,14 @@ async function mqttStatus(el, n = 0) {
 }
 
 // syncWhen blendet Felder aus, deren Schalter (data-when = id der Checkbox) aus oder selbst verborgen ist.
+// Bei einem Textfeld zählt, ob etwas darin steht oder gespeichert ist.
 function syncWhen(form) {
+  const on = (el) => (el.type === "checkbox" ? el.checked : el.value.trim() !== "" || el.dataset.secret === "1");
   for (const el of $$("[data-when]", form)) {
     if (el.classList.contains("bad")) continue;
     const sw = $(`#${el.dataset.when}`, form);
     const field = sw?.closest(".field");
-    el.hidden = !!sw && (!sw.checked || !!field?.hidden);
+    el.hidden = !!sw && (!on(sw) || !!field?.hidden);
   }
   // „Erweitert“ nur zeigen, wenn darin etwas sichtbar ist.
   for (const d of $$("details.adv", form)) d.hidden = $$(".field", d).every((f) => f.hidden);
@@ -1651,12 +1784,14 @@ async function tgStatus(el, n = 0) {
   if (n < 5 && s.enabled && !s.connected) setTimeout(() => tgStatus(el, n + 1), 2000);
 }
 
-// Werte der Felder eines Bereichs aus dem Formular.
-function readSection(sec, form) {
+// Werte der Felder eines Teils aus dem Formular, die zum Bereich sk der Einstellungen gehören.
+function readSection(sec, form, sk = sec.section || sec.key) {
   const out = {};
   for (const f of sec.fields) {
-    const el = $(`#f-${sec.section || sec.key}-${f.key}`, form);
-    if (f.type === "bool") out[f.key] = el.checked;
+    if (f.sec !== sk) continue;
+    const el = $(`#f-${sk}-${f.key}`, form);
+    if (f.pair) Object.assign(out, pairOut(f.pair, el.value));
+    else if (f.type === "bool") out[f.key] = el.checked;
     else if (f.type === "number") out[f.key] = el.value === "" ? 0 : Math.round(+el.value);
     else if (f.type === "secret") out[f.key] = el.value === "" && el.dataset.secret === "1" ? MASK : el.value;
     else out[f.key] = el.value;
@@ -1696,8 +1831,7 @@ function showFieldErrors(form, r) {
       inp.setAttribute("aria-invalid", "true");
       inp.setAttribute("aria-describedby", `${inp.getAttribute("aria-describedby") || ""} ${mid}`.trim());
     }
-    const card = el.closest("details");
-    if (card) card.open = true;
+    for (let d = el.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
     shown++;
   }
   toast(shown ? t("set.check_fields") : Object.entries(msgs).map(([k, m]) => `${k}: ${m}`).join(" · "), "bad", 7000);
@@ -1706,17 +1840,21 @@ function showFieldErrors(form, r) {
 
 // --- Kategorien (Einstellungen → Einsortieren) ---
 
-const CAT_FIELDS = ["name", "target", "rename_dir", "rename_file", "any", "also", "not", "uploader", "ext", "xrel", "learned", "priority", "no_extract", "start_paused", "nfo"];
+const CAT_MAIN = ["name", "target", "any", "uploader", "no_extract"]; // immer sichtbar
+const CAT_GROUPS = { rules: ["also", "not", "ext", "xrel", "learned"], naming: ["rename_dir", "rename_file", "nfo"], queue: ["priority", "start_paused"] };
+const CAT_FIELDS = [...CAT_MAIN, ...Object.values(CAT_GROUPS).flat()];
 const CAT_BOOL = new Set(["no_extract", "start_paused", "nfo"]);
 const CAT_LINE = new Set(["name", "target", "rename_dir", "rename_file"]); // einzeilige Felder
 const CAT_PRIO = ["", "high", "low"];
 const newCategory = () => Object.fromEntries(CAT_FIELDS.map((k) => [k, CAT_BOOL.has(k) ? false : ""]));
-const hasRule = (c) => [c.any, c.also, c.uploader, c.ext, c.learned].some((v) => (v || "").trim());
+const hasRule = (c) => [c.any, c.also, c.uploader, c.ext, c.xrel, c.learned].some((v) => (v || "").trim());
 
 // Karten zum Aufklappen, Reihenfolge = Priorität. Gespeichert wird mit dem Formular darüber.
 function categoryEditor(box, form, panel, sec) {
   const list = structuredClone(state.settings.sort?.categories || []);
   const open = new Set(); // aufgeklappte Karten
+  const groups = new WeakMap(); // Karte → { Gruppe: offen }; ohne Eintrag ist eine Gruppe mit Inhalt offen
+  const groupOpen = (c, g) => groups.get(c)?.[g] ?? CAT_GROUPS[g].some((k) => (typeof c[k] === "string" ? c[k].trim() : c[k]));
   const sum = (c) => [c.target, hasRule(c) ? "" : t("cat.manual"), c.rename_dir || c.rename_file ? t("cat.s.naming") : "", c.priority ? t(`cat.s.${c.priority}`) : "",
     c.no_extract ? t("cat.s.no_extract") : "", c.start_paused ? t("cat.s.start_paused") : "", c.nfo ? t("cat.s.nfo") : ""].filter(Boolean).join(" · ");
   const ctl = (c, k, id) => {
@@ -1729,13 +1867,15 @@ function categoryEditor(box, form, panel, sec) {
   const row = (c, i, k) => html`<div class="field" data-k="sort.categories.${i}.${k}">
     ${fieldLabel(`c-${i}-${k}`, t(`cat.f.${k}`), has(`cat.f.${k}.help`) ? t(`cat.f.${k}.help`) : "")}
     <div class="ctl">${ctl(c, k, `c-${i}-${k}`)}</div></div>`;
+  const group = (c, i, g) => html`<details class="adv" data-g="${g}" ${groupOpen(c, g) ? "open" : ""}><summary>${icon("chevron")}${t(`cat.g.${g}`)}</summary>
+    ${CAT_GROUPS[g].map((k) => row(c, i, k))}</details>`;
   const card = (c, i) => html`<details class="cat" data-i="${i}" ${open.has(c) ? "open" : ""}>
     <summary>${icon("chevron")}<b class="cn">${c.name}</b><span class="cs">${sum(c)}</span><span class="grow"></span>
       ${i > 0 ? btn("up", "up", t("common.up")) : ""}${i < list.length - 1 ? btn("down", "down", t("common.down")) : ""}
       ${btn("del", "trash", t("common.remove"), "icon danger")}</summary>
-    <div class="cat-body">${CAT_FIELDS.map((k) => row(c, i, k))}</div></details>`;
+    <div class="cat-body">${CAT_MAIN.map((k) => row(c, i, k))}${Object.keys(CAT_GROUPS).map((g) => group(c, i, g))}</div></details>`;
   const render = () => {
-    mount(box, html`<h3>${t("cat.title")}</h3><p class="hint">${t("cat.text")}</p>
+    mount(box, html`<h2>${t("cat.title")}</h2><p class="hint">${t("cat.text")}</p>
     <div class="cats">${list.map(card)}</div>
     <div class="actions"><button type="button" data-cat="new">${icon("plus")} ${t("cat.new")}</button>
       <button type="button" data-cat="preview">${icon("eye")} ${t("cat.preview")}</button></div>
@@ -1760,13 +1900,16 @@ function categoryEditor(box, form, panel, sec) {
   };
 
   box.addEventListener("toggle", (e) => {
-    const c = list[+e.target.dataset.i];
-    if (c) e.target.open ? open.add(c) : open.delete(c);
+    const d = e.target;
+    const c = list[+d.closest("details.cat")?.dataset.i];
+    if (!c) return;
+    if (d.dataset.g) groups.set(c, { ...groups.get(c), [d.dataset.g]: d.open });
+    else d.open ? open.add(c) : open.delete(c);
   }, true);
   box.addEventListener("input", (e) => {
     const el = e.target.closest("[data-c]");
     if (!el) return;
-    const d = el.closest("details");
+    const d = el.closest("details.cat");
     const c = list[+d.dataset.i];
     c[el.dataset.c] = el.type === "checkbox" ? el.checked : el.value;
     $(".cn", d).textContent = c.name;
@@ -1776,7 +1919,7 @@ function categoryEditor(box, form, panel, sec) {
     const b = e.target.closest("button[data-cat]");
     if (!b) return;
     e.preventDefault(); // Knöpfe in <summary> sollen die Karte nicht auf- oder zuklappen
-    const i = +(b.closest("details")?.dataset.i ?? -1);
+    const i = +(b.closest("details.cat")?.dataset.i ?? -1);
     switch (b.dataset.cat) {
       case "preview": return preview();
       case "up": case "down": {
@@ -1807,8 +1950,9 @@ function categoryEditor(box, form, panel, sec) {
   return { list };
 }
 
-function accountPanel(panel) {
-  mount(panel, html`<h3>${t("set.account")}</h3><p>${th("acc.as", { user: html`<b>${state.user}</b>` })}</p>
+// Passwort ändern (unter den Feldern von Einstellungen → Sicherheit), mit eigenem Formular.
+function passwordPanel(panel) {
+  mount(panel, html`<h3>${t("acc.title")}</h3><p class="hint">${th("acc.as", { user: html`<b>${state.user}</b>` })}</p>
     <form id="pw" class="stack">
       <div class="field">${fieldLabel("acc-old", t("acc.old"))}<div class="ctl"><input id="acc-old" name="old" type="password" autocomplete="current-password" required></div></div>
       <div class="field">${fieldLabel("acc-nw", t("acc.new"), t("acc.min"))}<div class="ctl"><input id="acc-nw" name="nw" type="password" minlength="8" autocomplete="new-password" required aria-describedby="acc-nw-h"></div></div>
@@ -1833,10 +1977,10 @@ async function workPanel(box, rep) {
   try {
     rep = rep || await api("GET", "/system/work");
   } catch (e) {
-    return mount(box, html`<h4>${t("wd.title")}</h4><p class="hint">${e.message || t("wd.unreadable")}</p>`);
+    return mount(box, html`<h3>${t("wd.title")}</h3><p class="hint">${e.message || t("wd.unreadable")}</p>`);
   }
   const list = rep.entries || [];
-  mount(box, html`<h4>${t("wd.title")}</h4>
+  mount(box, html`<h3>${t("wd.title")}</h3>
     <p class="hint">${t("wd.text")}</p>
     <p class="hint mono">${rep.path || ""}</p>
     <div class="toolbar"><span class="grow">${list.length
@@ -1864,10 +2008,10 @@ async function workPanel(box, rep) {
   for (const b of $$("[data-wd]", box)) b.onclick = () => run([b.dataset.wd], t("wd.one_q"));
 }
 
-// Protokolldatei (unter den Feldern von Einstellungen → Protokoll): letzte Zeilen, Aktualisieren,
+// Protokolldatei (unter den Feldern von Einstellungen → Wartung): letzte Zeilen, Aktualisieren,
 // Herunterladen. Zugangsdaten aus SFDL-Dateien sind darin schon geschwärzt.
 function logPanel(panel, lines = 300) {
-  mount(panel, html`<h4>${t("log.file")}</h4>
+  mount(panel, html`<h3>${t("log.file")}</h3>
     <p class="hint">${t("log.text")}</p>
     <div class="toolbar"><select id="lg-n">${[100, 300, 1000, 5000].map((n) => html`<option value="${n}" ${n === lines ? "selected" : ""}>${t("log.lines", { n })}</option>`)}</select>
       <label class="lg-dbg"><span class="switch"><input type="checkbox" id="lg-dbg"><span></span></span> ${t("common.details")}</label>
@@ -1938,7 +2082,7 @@ async function loadTheme() {
 
 async function viewPasswords(main) {
   let reveal = false;
-  mount(main, html`<div class="toolbar"><h3>${t("set.passwords")}</h3><div class="grow"></div>
+  mount(main, html`<div class="toolbar"><h2>${t("set.passwords")}</h2><div class="grow"></div>
       <button id="p-reveal">${icon("eye")} ${t("pw.show")}</button>
       <button id="p-import">${icon("upload")} ${t("pw.import")}</button></div>
     <p class="hint">${t("pw.hint")}</p>
@@ -2020,7 +2164,7 @@ async function viewPasswords(main) {
 // --- API-Keys (Einstellungen → API-Keys, darunter die API-Doku) ---
 
 function keysPanel(panel) {
-  mount(panel, html`<h3>${t("set.keys")}</h3>
+  mount(panel, html`<h2>${t("set.keys")}</h2>
     <p>${t("key.hint")}</p>
     <form id="k-add" class="row glass"><input name="name" placeholder="${t("key.name_ph")}" required maxlength="64">
       <select name="scope"><option value="upload">${t("key.upload")}</option><option value="control">${t("key.control")}</option></select>
@@ -2104,11 +2248,11 @@ async function aboutPanel(panel) {
     ? html`<p class="hint">${t("about.libs_text")}</p><table class="about-libs"><tbody>${tp.libs.map((l) => html`<tr><td>${l.mod.split(/,\s*/).map((m) => html`<div>${m}</div>`)}</td><td>${l.lic}</td></tr>`)}</tbody></table>`
     : html`<p class="hint">${t("about.missing")}</p>`;
   // Kurze Info: Kopf, Dienste, Danksagung; Lizenztexte und Bibliotheken nur aufklappbar.
-  mount(panel, html`<h3>${t("set.about")}</h3>
+  mount(panel, html`<h2>${t("set.about")}</h2>
     <div class="about">
       <div class="about-head"><img src="logo/sfdockl-icon.svg" alt="" width="40" height="40">
         <div><b>SFDockL ${state.version}</b><span>${t("about.tag")}</span><span>${t("about.license")}</span></div></div>
-      <h4 class="about-h">${t("about.services")}<span>${t("about.services_text")}</span></h4>
+      <h3 class="about-h">${t("about.services")}<span>${t("about.services_text")}</span></h3>
       <dl class="about-list">
         <dt><img class="about-tmdb" src="about/tmdb.svg" alt="TMDB" height="10"></dt>
         <dd>${t("about.tmdb")} ${link("https://www.themoviedb.org", "themoviedb.org")}<details class="legal"><summary>${t("about.legal")}</summary><small>This product uses the TMDB API but is not endorsed or certified by TMDB.</small></details></dd>
@@ -2116,7 +2260,7 @@ async function aboutPanel(panel) {
         <dt>srrDB</dt><dd>${t("about.srrdb")} ${link("https://www.srrdb.com", "srrdb.com")}</dd>
         <dt>Plex</dt><dd>${t("about.plex")}</dd>
       </dl>
-      <h4 class="about-h">${t("about.thanks")}</h4>
+      <h3 class="about-h">${t("about.thanks")}</h3>
       <dl class="about-list">
         <dt>SFDL.NET</dt><dd>${t("about.sfdlnet")} · ${link("https://github.com/n0ix/SFDL.NET", "GitHub")}</dd>
         <dt>Solar Icons</dt><dd>${t("about.solar")} ${cc}</dd>

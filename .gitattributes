@@ -3,5 +3,6 @@
 *.7z.* binary
 *.rar binary
 *.zip binary
+*.mkv binary
 *.png binary
 *.ico binary
