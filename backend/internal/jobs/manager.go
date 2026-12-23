@@ -56,6 +56,7 @@ type Manager struct {
 	log *slog.Logger
 
 	mu       sync.Mutex
+	startMu  sync.Mutex // Starten und Abbrechen/Anhalten/Löschen nacheinander, sonst überschreibt der Start den Klick
 	set      config.Settings
 	workLast WorkReport // letzte Prüfung des Arbeitsordners
 	paused   bool
@@ -165,6 +166,10 @@ func (m *Manager) poke() {
 // Run arbeitet die Warteschlange ab, bis ctx endet. Laufende Jobs werden dann sauber angehalten
 // und starten beim nächsten Mal an derselben Stelle.
 func (m *Manager) Run(ctx context.Context) error {
+	// Eigener Kontext für alle Arbeiten: Direkt von ctx abgeleitet, wäre deren Abbruchgrund das Signal
+	// (SIGTERM) statt errShutdown, und laufende Downloads würden beim Beenden als fehlgeschlagen gelten.
+	work, stopWork := context.WithCancelCause(context.WithoutCancel(ctx))
+	defer stopWork(errShutdown)
 	ids, err := m.st.RecoverRunning(ctx)
 	if err != nil {
 		return err
@@ -177,27 +182,23 @@ func (m *Manager) Run(ctx context.Context) error {
 	if v == "1" {
 		m.paused = true
 	}
-	m.baseCtx = ctx
+	m.baseCtx = work
 	m.mu.Unlock()
 	m.cleanRescene(ctx)
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	m.schedule(ctx)
+	m.schedule(work)
 	for {
 		select {
 		case <-ctx.Done():
-			m.mu.Lock()
-			for _, r := range m.running {
-				r.cancel(errShutdown)
-			}
-			m.mu.Unlock()
+			stopWork(errShutdown)
 			m.wg.Wait()
 			return nil
 		case <-m.wake:
-			m.schedule(ctx)
+			m.schedule(work)
 		case <-tick.C:
 			m.tick(ctx)
-			m.schedule(ctx)
+			m.schedule(work)
 		}
 	}
 }
@@ -230,6 +231,8 @@ func (m *Manager) schedule(ctx context.Context) {
 	if (paused || n >= limit) && (!pick || listing >= maxListing) {
 		return
 	}
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	list, err := m.st.Jobs(ctx, store.JobFilter{})
 	if err != nil {
 		m.log.Error("Reading queue failed", "err", err)
@@ -525,6 +528,8 @@ func (m *Manager) resetActiveFiles(ctx context.Context, jobID int64) {
 
 // Pause hält einen Job an.
 func (m *Manager) Pause(ctx context.Context, id int64) error {
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	if m.cancelRunning(id, errPause, false) {
 		return nil
 	}
@@ -582,6 +587,8 @@ func (m *Manager) Accept(ctx context.Context, id int64) error {
 
 // Cancel bricht einen Job ab.
 func (m *Manager) Cancel(ctx context.Context, id int64) error {
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	if m.cancelRunning(id, errCancel, false) {
 		return nil
 	}
@@ -602,6 +609,8 @@ func (m *Manager) Cancel(ctx context.Context, id int64) error {
 
 // Delete entfernt einen Job, wahlweise mit seinen unfertigen Dateien. Fertige Ziele bleiben immer.
 func (m *Manager) Delete(ctx context.Context, id int64, withFiles bool) error {
+	m.startMu.Lock()
+	defer m.startMu.Unlock()
 	if m.cancelRunning(id, errDelete, withFiles) {
 		return nil
 	}

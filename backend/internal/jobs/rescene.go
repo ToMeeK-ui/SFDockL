@@ -325,7 +325,7 @@ func (m *Manager) runRescene(ctx context.Context, j *store.Job, r *resceneRun, l
 		m.debugf(j.ID, "Restoring the original failed after %s: %v", time.Since(t0).Round(time.Millisecond), err)
 		h.Dir, h.Parts, h.Skipped = "", 0, 0
 	}
-	if errors.Is(err, errShutdown) || err != nil && errors.Is(context.Cause(ctx), context.Canceled) {
+	if err != nil && errors.Is(context.Cause(ctx), errShutdown) {
 		m.note(j.ID, "info", i18n.R("jl.rescene_stopped"))
 		m.publishJob(cur)
 		return
