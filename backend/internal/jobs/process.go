@@ -470,6 +470,10 @@ func (w *worker) drop(m *Manager) {
 	}
 }
 
+// sampleAlone: So lange lädt höchstens nur das Sample. Der Rest teilt sich sonst die Leitung mit ihm, und bei
+// Servern, die Dateien verschieden schnell liefern, ist der halbe Film vor dem Sample da.
+var sampleAlone = time.Minute
+
 var errAllDone = errors.New("alle Dateien geladen")
 
 func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.Settings, srv ftpdl.Server, first *worker, todo []*store.File, n int) error {
@@ -478,6 +482,21 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 
 	if s.Downloads.Preview {
 		previewOrder(todo) // so lässt sich schon früh etwas ansehen
+	}
+	// gate ist offen, sobald alle Samples da sind oder eins nicht lädt.
+	gate, samples := make(chan struct{}), atomic.Int64{}
+	openGate := sync.OnceFunc(func() { close(gate) })
+	if s.Downloads.Preview {
+		for _, f := range todo {
+			if isSample(f.Rel) {
+				samples.Add(1)
+			}
+		}
+	}
+	if samples.Load() == 0 {
+		openGate()
+	} else {
+		defer time.AfterFunc(sampleAlone, openGate).Stop()
 	}
 	queue := make(chan *store.File, len(todo))
 	for _, f := range todo {
@@ -526,6 +545,12 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 			default:
 				return
 			}
+			if !isSample(f.Rel) {
+				select {
+				case <-gate:
+				case <-dctx.Done():
+				}
+			}
 			if dctx.Err() != nil {
 				queue <- f
 				return
@@ -568,11 +593,15 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 			r.conns.Add(-1)
 			if err == nil {
 				retries = 0
+				if isSample(f.Rel) && samples.Add(-1) == 0 {
+					openGate()
+				}
 				if remaining.Add(-1) == 0 {
 					dcancel(errAllDone)
 				}
 				continue
 			}
+			openGate() // ein Sample, das nicht lädt, hält den Rest nicht auf
 			w.drop(m)
 			queue <- f
 			if dctx.Err() != nil {

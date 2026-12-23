@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
@@ -93,9 +94,13 @@ func TestVideos(t *testing.T) {
 	}
 	// Beim Laden zählen nur fertige, gewählte Dateien.
 	work := filepath.Join(e.work, "9-x")
-	put(t, work, "s-sample.mkv", "halb.mkv", "entpackt.mkv")
+	put(t, work, "s-sample.mkv", "halb.mkv", "entpackt.mkv", "anfang.mkv")
+	half := noise(minPartial + 5)
+	if err := os.WriteFile(filepath.Join(work, "halb.mkv"), half, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	run := e.job(store.StatusPaused, work, "")
-	if err := e.st.ReplaceFiles(ctx, run.ID, []store.File{{Path: "/s", Rel: "s-sample.mkv", Size: 1, Selected: true}, {Path: "/h", Rel: "halb.mkv", Size: 1, Selected: true}}); err != nil {
+	if err := e.st.ReplaceFiles(ctx, run.ID, []store.File{{Path: "/s", Rel: "s-sample.mkv", Size: 1, Selected: true}, {Path: "/h", Rel: "halb.mkv", Size: 9 << 20, Selected: true}, {Path: "/a", Rel: "anfang.mkv", Size: 9 << 20, Selected: true}, {Path: "/f", Rel: "fehlt.mkv", Size: 9 << 20, Selected: true}}); err != nil {
 		t.Fatal(err)
 	}
 	files, _ := e.st.Files(ctx, run.ID)
@@ -107,8 +112,11 @@ func TestVideos(t *testing.T) {
 			}
 		}
 	}
-	if got := e.videoNames(run.ID); !slices.Equal(got, []string{"s-sample.mkv"}) {
+	if got := e.videoNames(run.ID); !slices.Equal(got, []string{"s-sample.mkv", "halb.mkv"}) {
 		t.Errorf("beim Laden: %v", got)
+	}
+	if v, b := e.readVideo(run.ID, "halb.mkv"); !v.Partial() || v.Size != 9<<20 || !bytes.Equal(b, half) {
+		t.Errorf("halbe Datei: %+v, %d Bytes", v, len(b))
 	}
 }
 
@@ -311,5 +319,56 @@ func TestVideosRARSpread(t *testing.T) {
 	}
 	if _, b := e.readVideo(j.ID, "film.mkv"); !bytes.Equal(b, film) {
 		t.Fatal("Inhalt anders")
+	}
+}
+
+// Das Sample lädt allein, der Rest erst danach oder nach der Frist.
+func TestSampleAlone(t *testing.T) {
+	for name, c := range map[string]struct {
+		preview bool
+		limit   time.Duration
+		rest    bool // lädt der Rest, obwohl das Sample hängt?
+	}{"wartet": {true, time.Minute, false}, "Frist": {true, 300 * time.Millisecond, true}, "aus": {false, time.Minute, true}} {
+		t.Run(name, func(t *testing.T) {
+			old := sampleAlone
+			sampleAlone = c.limit
+			t.Cleanup(func() { sampleAlone = old })
+			e := setup(t, func(s *config.Settings) {
+				s.Downloads.MaxConnPerJob = 3
+				s.Downloads.Preview = c.preview
+				s.Connection.StallSec = 8 // länger als die Beobachtung unten
+			})
+			t.Cleanup(e.stop)
+			e.addPw("pw")
+			e.release(noise(50_000))
+			e.srv.WriteFile(t, "/pub/"+relName+"/Sample/film-sample.mkv", noise(900_000))
+			e.srv.StallAfter.Store(200_000) // nur das Sample ist so groß
+			res, err := e.m.Add(context.Background(), "a.sfdl", e.sfdlFor("pw", "/pub/"+relName+"/"), "upload")
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := res.Job.ID
+			rest := func() (n int) {
+				files, _ := e.st.Files(context.Background(), id)
+				for _, f := range files {
+					if f.Status == "done" && !isSample(f.Rel) {
+						n++
+					}
+				}
+				return
+			}
+			for end := time.Now().Add(10 * time.Second); e.m.viewOf(id) < 200_000 && time.Now().Before(end); {
+				time.Sleep(20 * time.Millisecond)
+			}
+			for end := time.Now().Add(3 * time.Second); rest() == 0 && time.Now().Before(end); {
+				time.Sleep(20 * time.Millisecond)
+			}
+			if got := rest() > 0; got != c.rest {
+				t.Fatalf("Rest geladen: %v", got)
+			}
+			e.srv.StallAfter.Store(0)
+			e.srv.Release()
+			e.waitFor(id, store.StatusDone, 30*time.Second)
+		})
 	}
 }

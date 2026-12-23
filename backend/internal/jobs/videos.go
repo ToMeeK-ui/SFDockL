@@ -26,6 +26,9 @@ import (
 // maxVideos begrenzt, wie viele Videos je Job aufgelistet werden.
 const maxVideos = 200
 
+// minPartial: So viel einer Videodatei muss beim Laden da sein, bevor sie in der Liste steht.
+const minPartial = 4 << 20
+
 // maxVolumes begrenzt die RAR-Teile je Job, die nach Videos durchsucht werden.
 const maxVolumes = 2000
 
@@ -35,7 +38,7 @@ type Video struct {
 	ID     uint32 `json:"id"`
 	Name   string `json:"name"`
 	Size   int64  `json:"size"`
-	Have   int64  `json:"have"` // so viel ist ab dem Anfang schon geladen (nur bei RAR kleiner als Size)
+	Have   int64  `json:"have"` // so viel ist ab dem Anfang schon geladen
 	Sample bool   `json:"sample"`
 	Rar    bool   `json:"rar"`           // liegt noch unkomprimiert in RARs
 	Why    string `json:"why,omitempty"` // Grund, warum es sich nicht aus den RARs ansehen lässt: packed, encrypted
@@ -157,50 +160,56 @@ func (m *Manager) isMoving(id int64) bool {
 }
 
 // videoRels sagt, unter welchem Ordner die Videos und RAR-Teile eines Jobs liegen und wie sie dort heißen.
-func (m *Manager) videoRels(ctx context.Context, j *store.Job) (root string, rels []string, err error) {
+// loading sind davon die Videos, die noch laden, mit ihrer ganzen Größe.
+func (m *Manager) videoRels(ctx context.Context, j *store.Job) (root string, rels []string, loading map[string]int64, err error) {
 	switch j.Status {
 	case store.StatusDone:
 		if j.Target == "" || m.isMoving(j.ID) {
-			return "", nil, nil
+			return "", nil, nil, nil
 		}
 		st, err := os.Stat(j.Target)
 		if err != nil {
-			return "", nil, nil // von Hand verschoben oder gelöscht
+			return "", nil, nil, nil // von Hand verschoben oder gelöscht
 		}
 		if !st.IsDir() {
-			return filepath.Dir(j.Target), []string{filepath.Base(j.Target)}, nil
+			return filepath.Dir(j.Target), []string{filepath.Base(j.Target)}, nil, nil
 		}
 		if md := metaOf(j); md.Spread {
-			return j.Target, md.Videos, nil
+			return j.Target, md.Videos, nil, nil
 		}
 		// Ältere Jobs: Target ist der gemeinsame Ordner, was dazugehört, ist nicht bekannt.
 		s, old := m.Settings(), *j
 		old.Target = ""
 		dir, _ := resolveTarget(&old, s)
 		if t := filepath.Clean(j.Target); t == filepath.Clean(dir) || t == filepath.Clean(s.Paths.Target) {
-			return "", nil, nil
+			return "", nil, nil, nil
 		}
-		return j.Target, walkVideos(j.Target), nil
+		return j.Target, walkVideos(j.Target), nil, nil
 	case store.StatusReview:
 		if j.WorkDir == "" {
-			return "", nil, nil
+			return "", nil, nil, nil
 		}
-		return j.WorkDir, walkVideos(j.WorkDir), nil
+		return j.WorkDir, walkVideos(j.WorkDir), nil, nil
 	}
-	// Noch nicht fertig: nur ganz geladene Dateien. Was gerade entpackt wird, ist unvollständig.
+	// Noch nicht fertig: geladene Dateien und Videos, die gerade laden (sie wachsen von vorn). Was gerade entpackt
+	// wird, fehlt hier.
 	if j.WorkDir == "" {
-		return "", nil, nil
+		return "", nil, nil, nil
 	}
+	loading = map[string]int64{}
 	files, err := m.st.Files(ctx, j.ID)
 	if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 	for _, f := range files {
 		if f.Selected && (f.Status == "done" || f.Status == "skipped") && (isVideo(f.Rel) || isVolume(f.Rel)) {
 			rels = append(rels, fsutil.SafeRel(f.Rel))
+		} else if f.Selected && f.Size > 0 && isVideo(f.Rel) {
+			rel := fsutil.SafeRel(f.Rel)
+			rels, loading[rel] = append(rels, rel), f.Size
 		}
 	}
-	return j.WorkDir, rels, nil
+	return j.WorkDir, rels, loading, nil
 }
 
 // Videos listet die Dateien eines Jobs, die sich jetzt abspielen lassen, Samples zuerst.
@@ -218,7 +227,7 @@ func (m *Manager) videos(ctx context.Context, id int64) (string, []Video, error)
 	if !m.Settings().Downloads.Preview {
 		return "", out, nil
 	}
-	dir, rels, err := m.videoRels(ctx, j)
+	dir, rels, loading, err := m.videoRels(ctx, j)
 	if err != nil || len(rels) == 0 {
 		return "", out, err
 	}
@@ -240,6 +249,13 @@ func (m *Manager) videos(ctx context.Context, id int64) (string, []Video, error)
 			continue
 		}
 		seen[v.ID], v.Size, v.Have, v.Mod = true, st.Size(), st.Size(), st.ModTime()
+		if full := loading[rel]; full > v.Size {
+			if v.Size < min(minPartial, full) {
+				seen[v.ID] = false
+				continue
+			}
+			v.Size = full
+		}
 		out = append(out, v)
 	}
 	for _, set := range rarmap.Volumes(vols) {

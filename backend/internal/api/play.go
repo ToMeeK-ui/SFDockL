@@ -54,7 +54,10 @@ func (s *Server) openVideo(w http.ResponseWriter, r *http.Request) (f jobs.Media
 		fail(w, http.StatusUnprocessableEntity, "play_packed")
 		return nil, v, "", false
 	}
-	return f, v, fmt.Sprintf("%d/%d/%d/%d/%d", id, n, v.Size, v.Have, v.Mod.UnixNano()), true
+	if v.Partial() { // wächst dauernd: nicht für jede Anfrage neu lesen
+		return f, v, fmt.Sprintf("%d/%d/%d/%d%%", id, n, v.Size, v.Have*20/v.Size), true
+	}
+	return f, v, fmt.Sprintf("%d/%d/%d/%d", id, n, v.Size, v.Mod.UnixNano()), true
 }
 
 func (s *Server) playErr(w http.ResponseWriter, r *http.Request, v jobs.Video, err error) {

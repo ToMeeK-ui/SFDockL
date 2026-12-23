@@ -28,7 +28,10 @@ function buttons(slot, videos) {
  *  denselben Job fragt nur nach, wenn inzwischen Dateien fertig wurden oder sich der Status geändert hat. */
 export async function playSlot(slot, j) {
   if (!slot) return;
-  const state = `${j.status}/${j.files_done}/${j.target}/${!!j.moving}`;
+  // Solange geladen wird und noch ein Knopf fehlt, alle vier Sekunden nachsehen: Auch halbe Dateien zählen.
+  const known = lists.get(j.id) || [];
+  const wait = j.status === "running" && !(known.some((v) => v.sample) && known.some((v) => !v.sample));
+  const state = `${j.status}/${j.files_done}/${j.target}/${!!j.moving}/${wait ? Math.floor(Date.now() / 4000) : ""}`;
   if (slot.dataset.state === state) return;
   slot.dataset.state = state;
   if (lists.has(j.id)) buttons(slot, lists.get(j.id));
@@ -39,7 +42,8 @@ export async function playSlot(slot, j) {
   let videos = [];
   try { videos = (await api("GET", `/jobs/${j.id}/play`)).videos; } catch { /* dann ohne Knöpfe */ }
   if (slot.dataset.state !== state) return;
-  const same = JSON.stringify(lists.get(j.id)) === JSON.stringify(videos) && slot.childElementCount;
+  const ids = (l) => (l || []).map((v) => v.id).join();
+  const same = ids(lists.get(j.id)) === ids(videos) && slot.childElementCount;
   lists.set(j.id, videos);
   if (!same) buttons(slot, videos);
 }
@@ -98,8 +102,9 @@ export function openPlayer(job, videos, id) {
   let failedAt = -1;  // Stelle des letzten Abbruchs, gegen endloses Neustarten
   let drag = false, timer = 0, dead = false;
   let heard = false;  // Ton geprüft (nur ohne ffmpeg)
-  let poll = 0;       // fragt bei Videos in RARs nach, wie viel geladen ist
+  let poll = 0;       // fragt nach, wie viel geladen ist
   const cur = () => videos.find((x) => x.id === +file.value);
+  const live = () => { const c = cur(); return (c.live ||= c.rar || c.have < c.size); }; // lädt noch oder zieht noch um
   const part = () => { const c = cur(); return c.size > c.have ? c.have / c.size : 1; };
 
   const total = () => info?.duration || (Number.isFinite(v.duration) ? v.duration : 0);
@@ -132,10 +137,10 @@ export function openPlayer(job, videos, id) {
     paint();
   };
 
-  /** refresh holt den Ladestand eines Videos in RARs. Nach dem Entpacken und Verschieben ist es eine eigene Datei. */
+  /** refresh holt den Ladestand. Nach dem Entpacken und Verschieben liegt das Video woanders. */
   async function refresh() {
     const c = cur();
-    if (!c.rar) return;
+    if (!live()) return;
     let list;
     try { list = (await api("GET", `/jobs/${job}/play`)).videos; } catch { return; }
     const films = list.filter((x) => !x.sample);
@@ -149,7 +154,7 @@ export function openPlayer(job, videos, id) {
   }
   const watch = () => {
     clearInterval(poll);
-    if (cur().rar) poll = setInterval(refresh, 10000);
+    if (live()) poll = setInterval(refresh, 10000);
   };
 
   /** wait: Der geladene Teil ist zu Ende. Sobald mehr da ist, geht es an der Stelle s weiter. */
@@ -174,7 +179,7 @@ export function openPlayer(job, videos, id) {
     const n = ++run;
     stop();
     say("", true);
-    if (cur().rar) {
+    if (live()) {
       off = s;
       await refresh();
       if (n !== run || dead) return;

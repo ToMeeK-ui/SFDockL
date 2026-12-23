@@ -29,15 +29,14 @@ import (
 )
 
 const (
-	maxStreams = 2                // gleichzeitige Umwandlungen
-	slotWait   = 5 * time.Second  // beim Springen endet der alte Strom kurz nach dem neuen Aufruf
-	idleLimit  = 2 * time.Minute  // so lange darf ein Strom stehen (Pause im Browser, hängende Platte)
-	probeLimit = 20 * time.Second // Angaben lesen
+	maxStreams = 2               // gleichzeitige Umwandlungen
+	slotWait   = 5 * time.Second // beim Springen endet der alte Strom kurz nach dem neuen Aufruf
+	idleLimit  = 2 * time.Minute // so lange darf ein Strom stehen (Pause im Browser, hängende Platte)
 	stderrKeep = 4 << 10
 
 	// In einem halb geladenen Film fehlt meist das Sprungverzeichnis am Ende. ffprobe geht dann alles bis zur
 	// Stelle durch, bei 1,4 GB etwa fünf Sekunden.
-	probeLimitRAR = 2 * time.Minute
+	probeLimit = 2 * time.Minute
 
 	// Nur diese Formate, damit keine Wiedergabeliste in einer .mkv andere Dateien oder Adressen öffnet.
 	formats = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,asf"
@@ -163,11 +162,7 @@ func (p *Player) probe(ctx context.Context, f io.ReadSeeker, args []string, out 
 	if !p.Ready() {
 		return ErrNoTool
 	}
-	limit := probeLimit
-	if _, ok := f.(*rarmap.File); ok {
-		limit = probeLimitRAR
-	}
-	ctx, cancel := context.WithTimeout(ctx, limit)
+	ctx, cancel := context.WithTimeout(ctx, probeLimit)
 	defer cancel()
 	defer context.AfterFunc(p.ctx, cancel)()
 	select {

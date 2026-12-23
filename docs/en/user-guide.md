@@ -156,9 +156,10 @@ Close the details with `Esc` or the cross at the top right.
 
 The details show **Watch sample** and **Watch video** as soon as there is something to watch. You can turn this off under **Settings → Downloads → Download and verify → Watch videos in the browser**.
 
-- **Sample:** SFDockL loads samples first, so you can check the quality while the rest is still loading. With **Delete samples** switched on, this only works until the clean-up.
-- **Video:** all finished video files of the download. If there are several, pick the file below the picture.
-- **Video inside RARs:** works without extracting and even during the download, as soon as the first part is there. SFDockL downloads the parts from the beginning for this. The bar shows how far the video is loaded; at the end of the loaded part the player waits and continues on its own. It also works for categories that do not extract. The RARs must be uncompressed and without a password (RAR4 or RAR5), as is usual for scene releases.
+- **Sample:** SFDockL loads samples first and on their own; the rest starts afterwards, after one minute at the latest. So you can check the quality while the rest is still loading. With **Delete samples** switched on, this only works until the clean-up.
+- **Video:** all video files of the download. If there are several, pick the file below the picture.
+- **While downloading:** sample and video can be watched as soon as the beginning is there. The bar shows how far the video is loaded; at the end of the loaded part the player waits and continues on its own.
+- **Video inside RARs:** works without extracting and even during the download, as soon as the first part is there. SFDockL downloads the parts from the beginning for this. It also works for categories that do not extract. The RARs must be uncompressed and without a password (RAR4 or RAR5), as is usual for scene releases.
 - **Controls:** timeline, volume, full screen and a choice of audio track if there is more than one. Keys: space (pause), left and right arrow (10 seconds), `m` (mute), `f` (full screen), `Esc` (close).
 
 If your browser cannot play the audio (often AC3 or DTS), SFDockL converts it to two-channel AAC while you watch. The picture stays unchanged, so this needs little processing power. After a jump, the video then starts a few seconds before the chosen position. At most two videos are converted at the same time.
@@ -606,7 +607,7 @@ All paths are paths **inside the container**. After saving, SFDockL checks wheth
 |---|---|---|
 | Simultaneous downloads | 2 | |
 | New downloads | Start right away | **Add paused**: handy for changing the target or category first. **Choose files first**: fetches the file list and then pauses so you can untick files, see [Choosing files](#choosing-files). |
-| Watch videos in the browser | on | shows **Watch sample** and **Watch video**, downloads samples first and RAR parts from the beginning, see [Watching videos](#watching-videos) |
+| Watch videos in the browser | on | shows **Watch sample** and **Watch video**, downloads samples first (on their own) and RAR parts from the beginning, see [Watching videos](#watching-videos) |
 | Don't download | empty | one pattern per line, e.g. `*sample*` or `*.nfo`. Matches file and folder names, matches are deselected. The patterns from “Also delete” apply as well. With `*sample*` there is no **Watch sample**. |
 | Existing files | Resume | or download again or skip |
 | Same SFDL again | Reject | accept the same file a second time? |
