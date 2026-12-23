@@ -43,7 +43,7 @@ You drop an SFDL file, SFDockL downloads the files from the FTP server, verifies
 - **Watchlist** for series: shows which episodes are still missing according to xREL (checked against history and Plex), with a Telegram message, MQTT event or webhook for a new episode if you like
 - **Speedreport** as BBCode, with your own template and placeholders
 - **Live view** in the browser, on your phone too
-- **Watch videos** right in the browser: the sample while the download is still running, or the finished video; audio the browser cannot play is converted
+- **Watch videos** right in the browser: the sample and the video while the download is still running, even straight from uncompressed RARs; audio the browser cannot play is converted
 
 ### Notifications
 - In the browser

@@ -276,9 +276,9 @@ Diese Pfade gehen nicht mit einem API-Key:
 | `POST /settings/import` | so eine Datei laden; fehlende Felder und leere Geheimnisse behalten den gespeicherten Wert |
 | `POST /categories/preview` | der Bereich `sort` der Einstellungen als Entwurf: wie die letzten 20 fertigen Downloads einsortiert würden |
 | `POST /jobs/{id}/learn` | „Regel übernehmen“: Uploader des Jobs bei seiner Kategorie merken |
-| `GET /jobs/{id}/play` | Videos, die sich jetzt ansehen lassen: `{videos: [{id, name, size, sample}]}` |
+| `GET /jobs/{id}/play` | Videos, die sich jetzt ansehen lassen: `{videos: [{id, name, size, have, sample, rar, why}]}`. `rar`: das Video liegt noch in RAR-Teilen; `have` ist der Anfang in Bytes, der schon geladen ist; `why` (`packed`, `encrypted`) der Grund, warum es sich dort nicht ansehen lässt. |
 | `GET /jobs/{id}/play/{video}` | `{name, convert, duration, mime, video, audio}`; Spuren mit `index`, `codec` und `codecs` (Kennung für den Browser). `convert` ist `false`, wenn ffmpeg fehlt. |
-| `GET /jobs/{id}/play/{video}/file` | die Datei unverändert, mit `Range` |
+| `GET /jobs/{id}/play/{video}/file` | die Datei unverändert, mit `Range`; `422`, solange sie nicht ganz geladen ist |
 | `GET /jobs/{id}/play/{video}/seek?t=73` | `{start}`: Schlüsselbild, bei dem der Strom für diese Sekunde beginnt |
 | `GET /jobs/{id}/play/{video}/stream?t=70&audio=1` | laufendes MP4 mit unverändertem Bild und AAC-Ton. `t` ist der Wert `start` aus `seek`, `audio` der `index` der Tonspur. Höchstens zwei gleichzeitig, sonst `429`. |
 | `GET`, `POST /passwords` | SFDL-Passwörter auflisten und anlegen: `{"value", "note"}` |

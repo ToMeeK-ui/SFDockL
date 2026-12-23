@@ -43,7 +43,7 @@ Du legst eine SFDL-Datei ab, SFDockL lädt die Dateien vom FTP-Server, prüft si
 - **Watchlist** für Serien: zeigt, welche Folgen laut xREL noch fehlen (abgeglichen mit Verlauf und Plex), auf Wunsch mit Telegram-Nachricht, MQTT-Ereignis oder Webhook bei einer neuen Folge
 - **Speedreport** als BBCode, mit eigener Vorlage und Platzhaltern
 - **Live-Anzeige** im Browser, auch auf dem Handy
-- **Videos ansehen** direkt im Browser: das Sample schon während des Downloads oder den fertigen Film; Ton, den der Browser nicht kann, wird umgewandelt
+- **Videos ansehen** direkt im Browser: das Sample und den Film schon während des Downloads, auch direkt aus unkomprimierten RARs; Ton, den der Browser nicht kann, wird umgewandelt
 
 ### Benachrichtigen
 - Im Browser

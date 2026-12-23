@@ -42,7 +42,7 @@ parsers=$parsers,aac,aac_latm,ac3,dca,mlp,flac,mpegaudio,opus,vorbis
     --disable-network --disable-avdevice --disable-swscale --disable-ffplay \
     --enable-demuxer=$demuxers --enable-decoder=$decoders --enable-parser=$parsers \
     --enable-bsf=extract_extradata --enable-encoder=aac --enable-muxer=mp4 \
-    --enable-protocol=fd,pipe --enable-filter=aresample,aformat,anull \
+    --enable-protocol=fd,pipe,concat,subfile,file --enable-filter=aresample,aformat,anull \
     || { tail -n 40 ffbuild/config.log >&2; exit 1; }
 
 [ $os = mingw32 ] && exe=.exe || exe=

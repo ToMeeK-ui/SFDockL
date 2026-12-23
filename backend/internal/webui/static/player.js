@@ -74,6 +74,7 @@ export function openPlayer(job, videos, id) {
       <p class="pl-msg" role="status"></p>
       <div class="pl-bar">
         <input type="range" class="pl-seek" min="0" max="0" step="1" value="0" aria-label="${t("play.seek")}">
+        <div class="pl-have" hidden></div>
         <button type="button" class="icon" data-pl="play"></button>
         <span class="pl-time"></span><div class="grow"></div>
         <button type="button" class="icon" data-pl="mute"></button>
@@ -86,7 +87,7 @@ export function openPlayer(job, videos, id) {
       <label class="pl-audio"><span>${t("play.audio")}</span><select></select></label>
     </div></div>`);
   document.body.append(m);
-  const v = $("video", m), box = $(".pl-box", m), msg = $(".pl-msg", m), bar = $(".pl-seek", m), vol = $(".pl-vol", m);
+  const v = $("video", m), box = $(".pl-box", m), msg = $(".pl-msg", m), bar = $(".pl-seek", m), have = $(".pl-have", m), vol = $(".pl-vol", m);
   const file = $(".pl-file select", m), aud = $(".pl-audio select", m);
   $(".pl-file", m).hidden = videos.length < 2;
 
@@ -97,6 +98,9 @@ export function openPlayer(job, videos, id) {
   let failedAt = -1;  // Stelle des letzten Abbruchs, gegen endloses Neustarten
   let drag = false, timer = 0, dead = false;
   let heard = false;  // Ton geprüft (nur ohne ffmpeg)
+  let poll = 0;       // fragt bei Videos in RARs nach, wie viel geladen ist
+  const cur = () => videos.find((x) => x.id === +file.value);
+  const part = () => { const c = cur(); return c.size > c.have ? c.have / c.size : 1; };
 
   const total = () => info?.duration || (Number.isFinite(v.duration) ? v.duration : 0);
   const at = () => off + v.currentTime;
@@ -115,6 +119,9 @@ export function openPlayer(job, videos, id) {
     bar.disabled = !d || !mode;
     if (!drag) bar.value = pos;
     bar.setAttribute("aria-valuetext", clock(pos));
+    have.hidden = part() === 1;
+    have.style.setProperty("--have", `${part() * 100}%`);
+    have.title = t("play.loaded", { n: Math.floor(part() * 100) });
     $(".pl-time", m).textContent = `${clock(pos)} / ${d ? clock(d) : "–"}`;
     btn("play", want ? "pause" : "play", want ? t("play.pause") : t("play.play"));
     btn("mute", v.muted || !v.volume ? "mute" : "sound", v.muted ? t("play.unmute") : t("play.mute"));
@@ -125,11 +132,54 @@ export function openPlayer(job, videos, id) {
     paint();
   };
 
+  /** refresh holt den Ladestand eines Videos in RARs. Nach dem Entpacken und Verschieben ist es eine eigene Datei. */
+  async function refresh() {
+    const c = cur();
+    if (!c.rar) return;
+    let list;
+    try { list = (await api("GET", `/jobs/${job}/play`)).videos; } catch { return; }
+    const films = list.filter((x) => !x.sample);
+    const now = list.find((x) => x.id === c.id) || list.find((x) => x.name === c.name) || (films.length === 1 && !c.sample ? films[0] : null);
+    if (!now || dead || c !== cur()) return;
+    const o = file.selectedOptions[0];
+    Object.assign(c, now);
+    o.value = c.id;
+    base = `/api/v1${path()}`;
+    paint();
+  }
+  const watch = () => {
+    clearInterval(poll);
+    if (cur().rar) poll = setInterval(refresh, 10000);
+  };
+
+  /** wait: Der geladene Teil ist zu Ende. Sobald mehr da ist, geht es an der Stelle s weiter. */
+  async function wait(s) {
+    const n = ++run, had = cur().have;
+    stop();
+    off = s;
+    failedAt = -1;
+    say(t("play.waiting"));
+    paint();
+    while (n === run && !dead) {
+      await new Promise((r) => setTimeout(r, 4000));
+      if (n !== run || dead) return;
+      if (!want) continue;
+      await refresh();
+      if (n === run && !dead && cur().have > had) return start(s);
+    }
+  }
+
   /** start beginnt an der Stelle s (Sekunden im Film). */
   async function start(s) {
     const n = ++run;
     stop();
     say("", true);
+    if (cur().rar) {
+      off = s;
+      await refresh();
+      if (n !== run || dead) return;
+      if (part() < 1 && total() && s > total() * part()) return wait(s);
+    }
     if (mode.direct) {
       off = 0;
       v.src = `${base}/file`;
@@ -141,6 +191,8 @@ export function openPlayer(job, videos, id) {
     try {
       const from = s > 0 ? (await api("GET", `${path()}/seek?t=${s.toFixed(3)}`)).start : 0;
       if (n !== run || dead) return;
+      // Ohne das Sprungverzeichnis am Ende der Datei (AVI) geht es erst weiter, wenn alles da ist.
+      if (part() < 1 && s - from > 60) return void wait(s);
       off = from;
       v.src = `${base}/stream?t=${from}${audio >= 0 ? `&audio=${audio}` : ""}`;
       go();
@@ -160,7 +212,8 @@ export function openPlayer(job, videos, id) {
     stop();
     info = null; mode = null; off = 0; failedAt = -1; want = true; heard = false;
     base = `/api/v1${path()}`;
-    $("#pl-name", m).textContent = videos.find((x) => x.id === +file.value).name;
+    $("#pl-name", m).textContent = cur().name;
+    watch();
     $(".pl-audio", m).hidden = true;
     say("", true);
     paint();
@@ -224,7 +277,10 @@ export function openPlayer(job, videos, id) {
   };
   v.onended = () => {
     // Chrome meldet auch einen abgebrochenen Strom als Ende.
-    if (mode && !mode.direct && total() - at() > 5 && again(at())) return;
+    if (mode && !mode.direct && total() - at() > 5) {
+      if (part() < 1) return void wait(at());
+      if (again(at())) return;
+    }
     want = false;
     paint();
   };
@@ -235,6 +291,7 @@ export function openPlayer(job, videos, id) {
       if (info.convert) return begin(s, true); // doch nicht abspielbar: umwandeln
       mode = null; want = false; say(t("play.no_tool")); return paint();
     }
+    if (part() < 1 && s > 0 && total() - s > 5) return void wait(s);
     if (again(s)) return;
     want = false;
     say(t("err.play_failed"));
@@ -254,6 +311,7 @@ export function openPlayer(job, videos, id) {
     dead = true;
     ++run;
     clearTimeout(timer);
+    clearInterval(poll);
     mode = null;
     stop(); // beendet auch den Strom auf dem Server
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});

@@ -156,10 +156,11 @@ Mit `Esc` oder dem Kreuz oben rechts schließt du die Details.
 
 ## Videos ansehen
 
-In den Details stehen **Sample ansehen** und **Film ansehen**, sobald eine passende Videodatei ganz da ist. Abschalten geht unter **Einstellungen → Downloads → Laden und prüfen → Videos im Browser ansehen**.
+In den Details stehen **Sample ansehen** und **Film ansehen**, sobald es etwas anzusehen gibt. Abschalten geht unter **Einstellungen → Downloads → Laden und prüfen → Videos im Browser ansehen**.
 
 - **Sample:** SFDockL lädt Samples zuerst. So prüfst du die Qualität, während der Rest noch lädt. Ist **Samples löschen** eingeschaltet, geht das nur bis zum Aufräumen.
-- **Film:** alle fertigen Videodateien des Downloads. Gibt es mehrere, wählst du unter dem Bild die Datei. Filme in RARs erscheinen erst nach dem Entpacken.
+- **Film:** alle fertigen Videodateien des Downloads. Gibt es mehrere, wählst du unter dem Bild die Datei.
+- **Film aus RARs:** geht ohne Entpacken und schon während des Downloads, sobald der erste Teil da ist. SFDockL lädt die Teile dafür von vorn. Die Leiste zeigt, wie weit der Film geladen ist; am Ende des geladenen Stücks wartet der Player und spielt von selbst weiter. Es funktioniert auch bei Kategorien, die nicht entpacken. Voraussetzung sind unkomprimierte RARs ohne Passwort (RAR4 oder RAR5), so wie bei Scene-Releases üblich.
 - **Bedienung:** Zeitleiste, Lautstärke, Vollbild und bei mehreren Tonspuren die Auswahl. Tasten: Leertaste (Pause), Pfeil links und rechts (10 Sekunden), `m` (Ton aus), `f` (Vollbild), `Esc` (schließen).
 
 Kann dein Browser den Ton nicht (oft AC3 oder DTS), wandelt SFDockL ihn beim Ansehen in AAC mit zwei Kanälen um. Das Bild bleibt unverändert, das braucht wenig Rechenleistung. Beim Springen beginnt das Video dann einige Sekunden vor der gewählten Stelle. Höchstens zwei Videos werden gleichzeitig umgewandelt.
@@ -167,7 +168,9 @@ Kann dein Browser den Ton nicht (oft AC3 oder DTS), wandelt SFDockL ihn beim Ans
 | Meldung | Bedeutung |
 |---|---|
 | Dieser Browser kann H.265 (HEVC) nicht abspielen | Das Bild wird nicht umgerechnet. Oft hilft ein anderer Browser oder ein Gerät, das H.265 kann. |
-| In Safari und auf iPhone und iPad geht das Ansehen noch nicht | Nimm Chrome, Edge oder Firefox am Computer oder unter Android. |
+| In Safari und auf iPhone und iPad geht das Ansehen nicht | Nimm Chrome, Edge oder Firefox am Computer oder unter Android. |
+| Dieses Video lässt sich erst ansehen, wenn es ganz geladen ist | Manche Dateien (oft MP4) haben ihre Angaben am Ende. |
+| Das Video ist im RAR komprimiert … / Das RAR ist mit einem Passwort geschützt … | Nach dem Entpacken geht es. |
 | Kein Ton gefunden … / … zum Umwandeln fehlt ffmpeg | Nur ohne das fertige Image: `ffmpeg` und `ffprobe` müssen im `PATH` liegen. |
 
 Untertitel zeigt der Player nicht.
@@ -605,7 +608,7 @@ Alle Pfade sind Pfade **im Container**. Nach dem Speichern prüft SFDockL, ob di
 |---|---|---|
 | Gleichzeitige Downloads | 2 | |
 | Neue Downloads | Sofort starten | **Angehalten anlegen**: praktisch, um vorher das Ziel oder die Kategorie zu ändern. **Erst Dateien auswählen**: holt die Dateiliste und hält dann an, damit du Dateien abwählen kannst, siehe [Dateien auswählen](#dateien-auswählen). |
-| Videos im Browser ansehen | an | zeigt **Sample ansehen** und **Film ansehen** und lädt Samples zuerst, siehe [Videos ansehen](#videos-ansehen) |
+| Videos im Browser ansehen | an | zeigt **Sample ansehen** und **Film ansehen**, lädt Samples zuerst und RAR-Teile von vorn, siehe [Videos ansehen](#videos-ansehen) |
 | Nicht laden | leer | ein Muster je Zeile, z. B. `*sample*` oder `*.nfo`. Passt auf Datei- und Ordnernamen, Treffer werden abgewählt. Die Muster aus „Außerdem löschen“ gelten zusätzlich. Mit `*sample*` gibt es kein **Sample ansehen**. |
 | Vorhandene Dateien | Fortsetzen | oder neu laden oder überspringen |
 | Gleiche SFDL nochmal | Ablehnen | dieselbe Datei ein zweites Mal annehmen? |

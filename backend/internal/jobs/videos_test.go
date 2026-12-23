@@ -3,14 +3,18 @@
 package jobs
 
 import (
+	"bytes"
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/config"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/store"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/testrar"
 )
 
 func put(t *testing.T, dir string, names ...string) {
@@ -128,17 +132,17 @@ func TestVideosSpread(t *testing.T) {
 	}
 }
 
-func TestSampleFirst(t *testing.T) {
+func TestPreviewOrder(t *testing.T) {
 	var todo []*store.File
 	for _, r := range []string{"a.r00", "a.rar", "a.sample.mkv", "film.mkv", "Sample/b.mkv", "Sample/b.nfo"} {
 		todo = append(todo, &store.File{Rel: r})
 	}
-	sampleFirst(todo)
+	previewOrder(todo)
 	var got []string
 	for _, f := range todo {
 		got = append(got, f.Rel)
 	}
-	if want := []string{"a.sample.mkv", "Sample/b.mkv", "a.r00", "a.rar", "film.mkv", "Sample/b.nfo"}; !slices.Equal(got, want) {
+	if want := []string{"a.sample.mkv", "Sample/b.mkv", "a.rar", "a.r00", "film.mkv", "Sample/b.nfo"}; !slices.Equal(got, want) {
 		t.Fatalf("%v statt %v", got, want)
 	}
 }
@@ -156,5 +160,156 @@ func TestVideosOff(t *testing.T) {
 	if f, _, err := e.m.OpenVideo(context.Background(), j.ID, videoID("film.mkv")); err == nil {
 		f.Close()
 		t.Fatal("Video ließ sich trotz Schalter aus öffnen")
+	}
+}
+
+// putRAR legt die Teile eines Archivs an und gibt ihre Namen zurück.
+func putRAR(t *testing.T, dir, base string, o testrar.Options, files ...testrar.File) (names []string) {
+	t.Helper()
+	for _, v := range testrar.Volumes(base, files, 1000, o) {
+		p := filepath.Join(dir, filepath.FromSlash(v.Name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, v.Data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, v.Name)
+	}
+	return names
+}
+
+// readVideo liest das einzige Video des Jobs mit diesem Namen, so weit es geladen ist.
+func (e *env) readVideo(id int64, rel string) (Video, []byte) {
+	e.t.Helper()
+	f, v, err := e.m.OpenVideo(context.Background(), id, videoID(rel))
+	if err != nil || f == nil {
+		e.t.Fatalf("%s: %+v %v", rel, v, err)
+	}
+	defer f.Close()
+	b, err := io.ReadAll(f)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return v, b
+}
+
+// Kategorie „nicht entpacken“: Der Film kommt aus den RARs im Zielordner.
+func TestVideosRARDone(t *testing.T) {
+	film := []byte(strings.Repeat("0123456789abcdef", 300))
+	for name, o := range map[string]testrar.Options{"alt": {}, "neu": {NewNames: true}} {
+		t.Run(name, func(t *testing.T) {
+			e := setup(t, nil)
+			e.stop()
+			rel := filepath.Join(e.target, relName)
+			vols := putRAR(t, rel, "CD1/film", o, testrar.File{Name: "film.mkv", Data: film})
+			putRAR(t, rel, "gepackt", testrar.Options{Method: 0x33}, testrar.File{Name: "gepackt.mkv", Data: film[:50]})
+			putRAR(t, rel, "boese", o, testrar.File{Name: "../../boese.mkv", Data: film[:50]})
+			j := e.job(store.StatusDone, "", rel)
+			if got, want := e.videoNames(j.ID), []string{"CD1/film.mkv", "boese.mkv", "gepackt.mkv"}; !slices.Equal(got, want) {
+				t.Fatalf("%v statt %v", got, want)
+			}
+			v, b := e.readVideo(j.ID, "CD1/film.mkv")
+			if !bytes.Equal(b, film) || v.Partial() || !v.Rar {
+				t.Fatalf("%d Bytes, %+v", len(b), v)
+			}
+			if f, v, err := e.m.OpenVideo(context.Background(), j.ID, videoID("gepackt.mkv")); f != nil || err != nil || v.Why != "packed" {
+				t.Fatal(f, v, err)
+			}
+			// Fehlt ein Teil in der Mitte, endet der Film davor.
+			if err := os.Remove(filepath.Join(rel, filepath.FromSlash(vols[2]))); err != nil {
+				t.Fatal(err)
+			}
+			if v, b := e.readVideo(j.ID, "CD1/film.mkv"); !v.Partial() || !bytes.Equal(b, film[:2000]) {
+				t.Fatalf("mit Lücke: %d Bytes, %+v", len(b), v)
+			}
+			// Schon entpackt: die Datei, gleiche Nummer.
+			put(t, rel, "CD1/film.mkv")
+			if v, _ := e.readVideo(j.ID, "CD1/film.mkv"); v.Rar {
+				t.Fatalf("%+v", v)
+			}
+		})
+	}
+}
+
+// Beim Laden zählt nur, was von vorn lückenlos fertig ist.
+func TestVideosRARLoading(t *testing.T) {
+	e := setup(t, nil)
+	e.stop()
+	ctx := context.Background()
+	film := []byte(strings.Repeat("0123456789abcdef", 300))
+	work := filepath.Join(e.work, "9-x")
+	vols := putRAR(t, work, "film", testrar.Options{}, testrar.File{Name: "film.mkv", Data: film})
+	j := e.job(store.StatusPaused, work, "")
+	var files []store.File
+	for _, n := range vols {
+		files = append(files, store.File{Path: "/" + n, Rel: n, Size: 1, Selected: true})
+	}
+	if err := e.st.ReplaceFiles(ctx, j.ID, files); err != nil {
+		t.Fatal(err)
+	}
+	finish := func(rel string) {
+		files, _ := e.st.Files(ctx, j.ID)
+		for i := range files {
+			if files[i].Rel == rel {
+				files[i].Status = "done"
+				if err := e.st.SaveFile(ctx, &files[i]); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+	}
+	finish(vols[1])
+	if got := e.videoNames(j.ID); len(got) != 0 {
+		t.Fatalf("ohne ersten Teil: %v", got)
+	}
+	finish(vols[0])
+	finish(vols[3])
+	if v, b := e.readVideo(j.ID, "film.mkv"); !v.Partial() || v.Size != int64(len(film)) || !bytes.Equal(b, film[:2000]) {
+		t.Fatalf("%d Bytes, %+v", len(b), v)
+	}
+	finish(vols[2])
+	finish(vols[4])
+	if v, b := e.readVideo(j.ID, "film.mkv"); v.Partial() || !bytes.Equal(b, film) {
+		t.Fatalf("%d Bytes, %+v", len(b), v)
+	}
+}
+
+// Ein Teil, der ein Link nach außen ist, wird nicht gelesen.
+func TestVideosRARLink(t *testing.T) {
+	e := setup(t, nil)
+	e.stop()
+	rel, away := filepath.Join(e.target, relName), t.TempDir()
+	vols := putRAR(t, away, "film", testrar.Options{}, testrar.File{Name: "film.mkv", Data: make([]byte, 500)})
+	put(t, rel, "x.nfo")
+	if err := os.Symlink(filepath.Join(away, vols[0]), filepath.Join(rel, vols[0])); err != nil {
+		t.Skip("keine Links möglich")
+	}
+	if got := e.videoNames(e.job(store.StatusDone, "", rel).ID); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+}
+
+// Lose RARs im gemeinsamen Ordner: Der Job merkt sich auch seine Teile.
+func TestVideosRARSpread(t *testing.T) {
+	e := setup(t, nil)
+	e.stop()
+	put(t, e.target, "fremd.mkv")
+	work := filepath.Join(e.work, "7-x")
+	film := make([]byte, 2500)
+	putRAR(t, work, "film", testrar.Options{}, testrar.File{Name: "film.mkv", Data: film})
+	j := e.job(store.StatusRunning, work, "")
+	if err := e.m.moveToTarget(context.Background(), j, e.m.Settings(), &run{}); err != nil {
+		t.Fatal(err)
+	}
+	j.Status = store.StatusDone
+	if err := e.st.SaveJob(context.Background(), j); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.videoNames(j.ID); !slices.Equal(got, []string{"film.mkv"}) {
+		t.Fatal(got)
+	}
+	if _, b := e.readVideo(j.ID, "film.mkv"); !bytes.Equal(b, film) {
+		t.Fatal("Inhalt anders")
 	}
 }

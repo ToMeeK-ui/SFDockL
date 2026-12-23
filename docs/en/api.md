@@ -276,9 +276,9 @@ These paths do not work with an API key:
 | `POST /settings/import` | load such a file; missing fields and empty secrets keep their stored value |
 | `POST /categories/preview` | the `sort` part of the settings as a draft: how the last 20 finished downloads would be sorted |
 | `POST /jobs/{id}/learn` | “Use as rule”: remember the job's uploader for its category |
-| `GET /jobs/{id}/play` | videos that can be watched right now: `{videos: [{id, name, size, sample}]}` |
+| `GET /jobs/{id}/play` | videos that can be watched right now: `{videos: [{id, name, size, have, sample, rar, why}]}`. `rar`: the video is still inside RAR parts; `have` is how many bytes from the start are already downloaded; `why` (`packed`, `encrypted`) is the reason it cannot be watched there. |
 | `GET /jobs/{id}/play/{video}` | `{name, convert, duration, mime, video, audio}`; tracks with `index`, `codec` and `codecs` (identifier for the browser). `convert` is `false` if ffmpeg is missing. |
-| `GET /jobs/{id}/play/{video}/file` | the unchanged file, supports `Range` |
+| `GET /jobs/{id}/play/{video}/file` | the unchanged file, supports `Range`; `422` until it is completely downloaded |
 | `GET /jobs/{id}/play/{video}/seek?t=73` | `{start}`: key frame at which the stream for this second begins |
 | `GET /jobs/{id}/play/{video}/stream?t=70&audio=1` | live MP4 with the unchanged picture and AAC audio. `t` is the `start` value from `seek`, `audio` the `index` of the audio track. At most two at a time, otherwise `429`. |
 | `GET`, `POST /passwords` | list and add SFDL passwords: `{"value", "note"}` |

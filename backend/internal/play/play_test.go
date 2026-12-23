@@ -179,7 +179,7 @@ func TestCommand(t *testing.T) {
 	defer f.Close()
 	p.env = []string{"LC_ALL=C"}
 	in := Info{Video: &Track{Index: 0, Codec: "hevc"}}
-	c, _ := p.command(context.Background(), p.ffmpeg, f, streamArgs(in, 12, 3))
+	c, _ := p.command(context.Background(), p.ffmpeg, f, streamArgs(nil, in, 12, 3))
 	all := strings.Join(c.Args[1:], " ")
 	if strings.Contains(all, "film.mkv") || c.Stdin != f {
 		t.Errorf("Dateiname im Aufruf: %s", all)

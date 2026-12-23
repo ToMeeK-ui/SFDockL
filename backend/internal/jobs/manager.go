@@ -80,6 +80,7 @@ type Manager struct {
 	resc     map[int64]*resceneRun    // fertige Downloads, deren Original-RARs gerade gebaut werden (unter mu)
 	rescMu   sync.Mutex               // Liste der Bauordner in den Einstellungen
 	rescSem  chan struct{}            // nur ein Bau gleichzeitig, sonst bremsen sie sich auf der Platte aus
+	rars     rarCache                 // Lage der Dateien in schon gelesenen RAR-Teilen
 	moving   map[int64]*moveProg      // fertige Downloads, die gerade im Hintergrund neu einsortiert werden (unter mu)
 }
 

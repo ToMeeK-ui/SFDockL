@@ -3,7 +3,8 @@
 // Package play bereitet Videos für den Browser auf: Angaben lesen (ffprobe) und, wenn der Browser den
 // Ton oder den Container nicht kann, das Bild unverändert und den Ton als AAC in MP4 senden (ffmpeg).
 //
-// Die Programme bekommen die Datei nur als geöffnete Standardeingabe, nie einen Namen oder Pfad.
+// Die Programme bekommen die Datei nur als geöffnete Standardeingabe, nie einen Namen oder Pfad. Bei einem Video in
+// RARs bekommen sie die geöffneten Teile und die Stellen darin, an denen das Video liegt.
 package play
 
 import (
@@ -23,6 +24,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/rarmap"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/redact"
 )
 
@@ -32,6 +34,10 @@ const (
 	idleLimit  = 2 * time.Minute  // so lange darf ein Strom stehen (Pause im Browser, hängende Platte)
 	probeLimit = 20 * time.Second // Angaben lesen
 	stderrKeep = 4 << 10
+
+	// In einem halb geladenen Film fehlt meist das Sprungverzeichnis am Ende. ffprobe geht dann alles bis zur
+	// Stelle durch, bei 1,4 GB etwa fünf Sekunden.
+	probeLimitRAR = 2 * time.Minute
 
 	// Nur diese Formate, damit keine Wiedergabeliste in einer .mkv andere Dateien oder Adressen öffnet.
 	formats = "matroska,webm,mov,mp4,m4a,3gp,3g2,mj2,avi,mpegts,asf"
@@ -67,6 +73,7 @@ type Player struct {
 func New(log *slog.Logger) *Player {
 	p := &Player{idle: idleLimit, wait: slotWait, log: log, env: []string{"LC_ALL=C"},
 		slots: make(chan struct{}, maxStreams), probes: make(chan struct{}, maxStreams), cache: map[string]Info{}}
+	moreFiles()
 	p.ctx, p.stop = context.WithCancel(context.Background())
 	a, err1 := exec.LookPath("ffmpeg")
 	b, err2 := exec.LookPath("ffprobe")
@@ -103,9 +110,22 @@ type Track struct {
 	Title    string `json:"title,omitempty"`
 }
 
-// input sind die Angaben vor der Eingabe: Datei nur über die Standardeingabe, nur bekannte Formate.
-func input(before ...string) []string {
-	return append([]string{"-protocol_whitelist", "fd,pipe", "-format_whitelist", formats}, append(before, "-fd", "0", "-i", "fd:")...)
+// input sind die Angaben vor der Eingabe: nur bekannte Formate, Datei nur über die Standardeingabe oder, aus RARs,
+// als Abschnitte der Teile (ffmpeg setzt sie zusammen und kann darin springen).
+func input(f io.ReadSeeker, before ...string) []string {
+	allow, in := "fd,pipe", []string{"-fd", "0", "-i", "fd:"}
+	if r, ok := f.(*rarmap.File); ok {
+		var parts []string
+		nr, last := -1, (*os.File)(nil)
+		for _, c := range r.Chunks() {
+			if c.F != last {
+				nr, last = nr+1, c.F
+			}
+			parts = append(parts, fmt.Sprintf("subfile,,start,%d,end,%d,,:%s", c.Off, c.Off+c.N, partPath(c.F, nr)))
+		}
+		allow, in = "concat,subfile,file", []string{"-i", "concat:" + strings.Join(parts, "|")}
+	}
+	return append([]string{"-protocol_whitelist", allow, "-format_whitelist", formats}, append(before, in...)...)
 }
 
 // tail behält das Ende der Fehlerausgabe.
@@ -126,18 +146,28 @@ func (p *Player) note(what string, t *tail, err error) {
 }
 
 // command baut den Aufruf: eigene, fast leere Umgebung (keine Geheimnisse aus dem Container), Datei als Eingabe.
-func (p *Player) command(ctx context.Context, bin string, f *os.File, args []string) (*exec.Cmd, *tail) {
+func (p *Player) command(ctx context.Context, bin string, f io.ReadSeeker, args []string) (*exec.Cmd, *tail) {
 	c := exec.CommandContext(ctx, bin, args...)
 	t := &tail{}
-	c.Env, c.Stdin, c.Stderr, c.WaitDelay = p.env, f, t, 2*time.Second
+	c.Env, c.Stderr, c.WaitDelay = p.env, t, 2*time.Second
+	switch f := f.(type) {
+	case *os.File:
+		c.Stdin = f
+	case *rarmap.File:
+		passParts(c, f)
+	}
 	return c, t
 }
 
-func (p *Player) probe(ctx context.Context, f *os.File, args []string, out any) error {
+func (p *Player) probe(ctx context.Context, f io.ReadSeeker, args []string, out any) error {
 	if !p.Ready() {
 		return ErrNoTool
 	}
-	ctx, cancel := context.WithTimeout(ctx, probeLimit)
+	limit := probeLimit
+	if _, ok := f.(*rarmap.File); ok {
+		limit = probeLimitRAR
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	defer context.AfterFunc(p.ctx, cancel)()
 	select {
@@ -172,7 +202,7 @@ func num(s string) float64 {
 }
 
 // Info liest Dauer und Spuren. key kennzeichnet die Datei in diesem Zustand, das Ergebnis wird gemerkt.
-func (p *Player) Info(ctx context.Context, f *os.File, key string) (Info, error) {
+func (p *Player) Info(ctx context.Context, f io.ReadSeeker, key string) (Info, error) {
 	p.mu.Lock()
 	in, ok := p.cache[key]
 	p.mu.Unlock()
@@ -187,7 +217,7 @@ func (p *Player) Info(ctx context.Context, f *os.File, key string) (Info, error)
 		} `json:"format"`
 		Streams []stream `json:"streams"`
 	}
-	if err := p.probe(ctx, f, input("-show_entries",
+	if err := p.probe(ctx, f, input(f, "-show_entries",
 		"format=format_name,start_time,duration:stream=index,codec_type,codec_name,profile,level,width,height,channels:stream_tags=language,title:stream_disposition=attached_pic"), &r); err != nil {
 		return Info{}, err
 	}
@@ -212,7 +242,7 @@ func (p *Player) Info(ctx context.Context, f *os.File, key string) (Info, error)
 
 // Keyframe liefert das Schlüsselbild, bei dem die Wiedergabe für t beginnt (Sekunden ab Anfang).
 // Das Bild wird kopiert und kann nur dort einsetzen.
-func (p *Player) Keyframe(ctx context.Context, f *os.File, in Info, t float64) (float64, error) {
+func (p *Player) Keyframe(ctx context.Context, f io.ReadSeeker, in Info, t float64) (float64, error) {
 	if in.Video == nil {
 		return 0, ErrUnreadable
 	}
@@ -224,7 +254,7 @@ func (p *Player) Keyframe(ctx context.Context, f *os.File, in Info, t float64) (
 			PTS string `json:"pts_time"`
 		} `json:"packets"`
 	}
-	err := p.probe(ctx, f, input("-select_streams", strconv.Itoa(in.Video.Index), "-show_entries", "packet=pts_time",
+	err := p.probe(ctx, f, input(f, "-select_streams", strconv.Itoa(in.Video.Index), "-show_entries", "packet=pts_time",
 		"-read_intervals", secs(t+in.start)+"%+#1"), &r)
 	if err != nil {
 		return 0, err
@@ -251,7 +281,7 @@ func (p *Player) acquire(ctx context.Context) error {
 	}
 }
 
-func streamArgs(in Info, at float64, audio int) []string {
+func streamArgs(f io.ReadSeeker, in Info, at float64, audio int) []string {
 	var before []string
 	if at > 0 {
 		// Etwas hinter dem Schlüsselbild ansetzen: Bei Videos mit B-Bildern zieht ffmpeg vor dem Springen
@@ -259,7 +289,7 @@ func streamArgs(in Info, at float64, audio int) []string {
 		// noaccurate_seek: Der Ton beginnt mit dem Bild und nicht erst an der gewünschten Stelle.
 		before = []string{"-ss", secs(at + 0.14), "-noaccurate_seek"}
 	}
-	a := append([]string{"-hide_banner", "-nostats", "-loglevel", "error", "-threads", "2"}, input(before...)...)
+	a := append([]string{"-hide_banner", "-nostats", "-loglevel", "error", "-threads", "2"}, input(f, before...)...)
 	a = append(a, "-map", "0:"+strconv.Itoa(in.Video.Index), "-c:v", "copy")
 	if in.Video.Codec == "hevc" {
 		a = append(a, "-tag:v", "hvc1")
@@ -275,7 +305,7 @@ func streamArgs(in Info, at float64, audio int) []string {
 // Stream sendet das Video ab at (von Keyframe) mit der Tonspur audio (-1 = ohne) als MP4. Es endet mit der
 // Verbindung, bei Stillstand und beim Beenden von SFDockL. Ein Fehler vor dem ersten Byte kommt zurück;
 // danach wird die Verbindung abgebrochen, damit der Browser das nicht für das Ende des Films hält.
-func (p *Player) Stream(w http.ResponseWriter, r *http.Request, f *os.File, in Info, at float64, audio int) error {
+func (p *Player) Stream(w http.ResponseWriter, r *http.Request, f io.ReadSeeker, in Info, at float64, audio int) error {
 	if !p.Ready() {
 		return ErrNoTool
 	}
@@ -293,7 +323,7 @@ func (p *Player) Stream(w http.ResponseWriter, r *http.Request, f *os.File, in I
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	c, t := p.command(ctx, p.ffmpeg, f, streamArgs(in, at, audio))
+	c, t := p.command(ctx, p.ffmpeg, f, streamArgs(f, in, at, audio))
 	out, err := c.StdoutPipe()
 	if err != nil {
 		return err

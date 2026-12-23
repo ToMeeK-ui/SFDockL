@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"os"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/jobs"
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/play"
+	"github.com/ToMeeK-ui/SFDockL/backend/internal/rarmap"
 )
 
 // playList listet die Videos eines Jobs, die sich jetzt ansehen lassen.
@@ -31,28 +30,34 @@ func (s *Server) playList(w http.ResponseWriter, r *http.Request) {
 }
 
 // openVideo öffnet die Datei aus {id} und {video}. key kennzeichnet sie in ihrem jetzigen Zustand.
-func (s *Server) openVideo(w http.ResponseWriter, r *http.Request) (f *os.File, v jobs.Video, key string, mod time.Time, ok bool) {
+func (s *Server) openVideo(w http.ResponseWriter, r *http.Request) (f jobs.Media, v jobs.Video, key string, ok bool) {
 	id, ok := pathID(w, r)
 	if !ok {
-		return nil, v, "", mod, false
+		return nil, v, "", false
 	}
 	n, err := strconv.ParseUint(r.PathValue("video"), 10, 32)
 	if err != nil {
 		fail(w, http.StatusBadRequest, "bad_id")
-		return nil, v, "", mod, false
+		return nil, v, "", false
 	}
 	f, v, err = s.m.OpenVideo(r.Context(), id, uint32(n))
 	if err != nil {
 		s.storeErr(w, err)
-		return nil, v, "", mod, false
+		return nil, v, "", false
 	}
-	if st, err := f.Stat(); err == nil {
-		mod = st.ModTime()
+	switch v.Why {
+	case "":
+	case rarmap.Encrypted:
+		fail(w, http.StatusUnprocessableEntity, "play_encrypted")
+		return nil, v, "", false
+	default:
+		fail(w, http.StatusUnprocessableEntity, "play_packed")
+		return nil, v, "", false
 	}
-	return f, v, fmt.Sprintf("%d/%d/%d/%d", id, n, v.Size, mod.UnixNano()), mod, true
+	return f, v, fmt.Sprintf("%d/%d/%d/%d/%d", id, n, v.Size, v.Have, v.Mod.UnixNano()), true
 }
 
-func (s *Server) playErr(w http.ResponseWriter, r *http.Request, err error) {
+func (s *Server) playErr(w http.ResponseWriter, r *http.Request, v jobs.Video, err error) {
 	switch {
 	case r.Context().Err() != nil: // Browser ist weg
 	case errors.Is(err, play.ErrBusy):
@@ -61,13 +66,17 @@ func (s *Server) playErr(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusServiceUnavailable, "play_no_tool")
 	default:
 		s.log.Debug("Player failed", "error", err)
+		if v.Partial() { // zum Beispiel MP4 mit den Angaben am Ende
+			fail(w, http.StatusUnprocessableEntity, "play_partial")
+			return
+		}
 		fail(w, http.StatusUnprocessableEntity, "play_failed")
 	}
 }
 
 // playInfo liefert Dauer und Spuren. Ohne ffprobe bleibt nur der Container nach der Endung.
 func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
-	f, v, key, _, ok := s.openVideo(w, r)
+	f, v, key, ok := s.openVideo(w, r)
 	if !ok {
 		return
 	}
@@ -76,9 +85,12 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 	if convert {
 		var err error
 		if in, err = s.play.Info(r.Context(), f, key); err != nil {
-			s.playErr(w, r, err)
+			s.playErr(w, r, v, err)
 			return
 		}
+	}
+	if v.Partial() {
+		in.Mime = "" // der Browser bräuchte die ganze Datei
 	}
 	writeJSON(w, http.StatusOK, struct {
 		Name    string `json:"name"`
@@ -89,17 +101,21 @@ func (s *Server) playInfo(w http.ResponseWriter, r *http.Request) {
 
 // playFile liefert die Datei unverändert, mit Bereichen zum Springen.
 func (s *Server) playFile(w http.ResponseWriter, r *http.Request) {
-	f, v, _, mod, ok := s.openVideo(w, r)
+	f, v, _, ok := s.openVideo(w, r)
 	if !ok {
 		return
 	}
 	defer f.Close()
+	if v.Partial() {
+		fail(w, http.StatusUnprocessableEntity, "play_partial")
+		return
+	}
 	typ := play.MimeByName(v.Name)
 	if typ == "" {
 		typ = "application/octet-stream"
 	}
 	w.Header().Set("Content-Type", typ)
-	http.ServeContent(w, r, "", mod, f)
+	http.ServeContent(w, r, "", v.Mod, f)
 }
 
 // seconds liest eine Zeitangabe aus der Adresse.
@@ -117,14 +133,14 @@ func seconds(r *http.Request, in play.Info) (float64, bool) {
 
 // playSeek sagt, wo die Umwandlung für die gewünschte Stelle (?t=) wirklich beginnt.
 func (s *Server) playSeek(w http.ResponseWriter, r *http.Request) {
-	f, _, key, _, ok := s.openVideo(w, r)
+	f, v, key, ok := s.openVideo(w, r)
 	if !ok {
 		return
 	}
 	defer f.Close()
 	in, err := s.play.Info(r.Context(), f, key)
 	if err != nil {
-		s.playErr(w, r, err)
+		s.playErr(w, r, v, err)
 		return
 	}
 	t, ok := seconds(r, in)
@@ -134,7 +150,7 @@ func (s *Server) playSeek(w http.ResponseWriter, r *http.Request) {
 	}
 	at, err := s.play.Keyframe(r.Context(), f, in, t)
 	if err != nil {
-		s.playErr(w, r, err)
+		s.playErr(w, r, v, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]float64{"start": at})
@@ -148,7 +164,7 @@ func (s *Server) playStream(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusRequestedRangeNotSatisfiable)
 		return
 	}
-	f, _, key, _, ok := s.openVideo(w, r)
+	f, v, key, ok := s.openVideo(w, r)
 	if !ok {
 		return
 	}
@@ -159,7 +175,7 @@ func (s *Server) playStream(w http.ResponseWriter, r *http.Request) {
 	}
 	in, err := s.play.Info(r.Context(), f, key)
 	if err != nil {
-		s.playErr(w, r, err)
+		s.playErr(w, r, v, err)
 		return
 	}
 	t, ok := seconds(r, in)
@@ -180,6 +196,6 @@ func (s *Server) playStream(w http.ResponseWriter, r *http.Request) {
 		audio = n
 	}
 	if err := s.play.Stream(w, r, f, in, t, audio); err != nil {
-		s.playErr(w, r, err)
+		s.playErr(w, r, v, err)
 	}
 }

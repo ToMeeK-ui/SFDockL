@@ -477,7 +477,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 	defer dcancel(nil)
 
 	if s.Downloads.Preview {
-		sampleFirst(todo) // so lässt sich die Qualität schon früh ansehen
+		previewOrder(todo) // so lässt sich schon früh etwas ansehen
 	}
 	queue := make(chan *store.File, len(todo))
 	for _, f := range todo {
