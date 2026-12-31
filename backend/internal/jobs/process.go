@@ -308,9 +308,20 @@ func (m *Manager) fetchAll(ctx context.Context, j *store.Job, r *run, s config.S
 	}
 
 	key := srvKey(srv)
-	if err := m.acquireConn(ctx, key, func() {
-		m.note(j.ID, "info", i18n.R("jl.server_wait", "max", s.Downloads.MaxConnPerSrv))
-	}); err != nil {
+	err = m.acquireConn(ctx, key, true, func(total bool) {
+		if total {
+			used, limit := m.conns.usage()
+			m.note(j.ID, "info", i18n.R("jl.conn_wait", "used", used, "max", limit))
+		} else {
+			m.note(j.ID, "info", i18n.R("jl.server_wait", "max", s.Downloads.MaxConnPerSrv))
+		}
+		r.connWait.Store(true)
+		m.publishJob(j)
+	})
+	if r.connWait.Swap(false) {
+		m.publishJob(j)
+	}
+	if err != nil {
 		return err
 	}
 	srv0 := srv
@@ -446,6 +457,41 @@ func (m *Manager) fetchAll(ctx context.Context, j *store.Job, r *run, s config.S
 type worker struct {
 	c   *ftpdl.Conn
 	key string // Server für die Grenze je Server
+	// open zählt die offenen Verbindungen des Jobs (nil, solange nur die Index-Verbindung läuft).
+	open *atomic.Int32
+}
+
+func (w *worker) opened(c *ftpdl.Conn) {
+	w.c = c
+	w.open.Add(1)
+}
+
+func (w *worker) release(m *Manager) {
+	w.c = nil
+	if w.open != nil {
+		w.open.Add(-1)
+	}
+	m.releaseConn(w.key)
+}
+
+// yield gibt die Verbindung ab, wenn ein anderer Job noch gar keine hat. Die letzte behält der Job.
+func (w *worker) yield(m *Manager) bool {
+	if w.c == nil || !m.connWanted(w.key) {
+		return false
+	}
+	for {
+		n := w.open.Load()
+		if n <= 1 {
+			return false
+		}
+		if w.open.CompareAndSwap(n, n-1) {
+			break
+		}
+	}
+	w.c.Close()
+	w.c = nil
+	m.releaseConn(w.key)
+	return true
 }
 
 func (w *worker) abort() {
@@ -457,16 +503,14 @@ func (w *worker) abort() {
 func (w *worker) close(m *Manager) {
 	if w.c != nil {
 		w.c.Close()
-		w.c = nil
-		m.releaseConn(w.key)
+		w.release(m)
 	}
 }
 
 func (w *worker) drop(m *Manager) {
 	if w.c != nil {
 		w.c.Abort()
-		w.c = nil
-		m.releaseConn(w.key)
+		w.release(m)
 	}
 }
 
@@ -504,7 +548,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 	}
 	remaining := atomic.Int64{}
 	remaining.Store(int64(len(todo)))
-	var active atomic.Int32
+	var active, open atomic.Int32
 	var errOnce sync.Once
 	var firstErr error
 	fail := func(err error) {
@@ -537,7 +581,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 		}()
 		wsrv := srv
 		wsrv.Debug = m.ftpDebug(j.ID, idx)
-		retries := 0
+		retries, yielded := 0, false
 		for {
 			var f *store.File
 			select {
@@ -556,7 +600,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 				return
 			}
 			if w.c == nil {
-				if err := m.acquireConn(dctx, w.key, nil); err != nil {
+				if err := m.acquireConn(dctx, w.key, false, nil); err != nil {
 					queue <- f
 					return
 				}
@@ -569,7 +613,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 						return
 					}
 					k := ftpdl.Classify(err)
-					if idx > 0 && active.Load() > 0 && k.Retryable() {
+					if (idx > 0 || yielded) && active.Load() > 0 && k.Retryable() {
 						noteOnce.Do(func() {
 							m.note(j.ID, "info", i18n.R("jl.conn_refused", "kind", kindRef(k)))
 						})
@@ -578,7 +622,7 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 					fail(err)
 					return
 				}
-				w.c = c
+				w.opened(c)
 				m.debugf(j.ID, "Connection %d up", idx)
 			}
 			for a := active.Add(1); ; {
@@ -598,6 +642,10 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 				}
 				if remaining.Add(-1) == 0 {
 					dcancel(errAllDone)
+				}
+				if w.yield(m) {
+					yielded = true
+					m.debugf(j.ID, "Connection %d given up, another download has none", idx)
 				}
 				continue
 			}
@@ -629,9 +677,11 @@ func (m *Manager) download(ctx context.Context, j *store.Job, r *run, s config.S
 	}
 
 	wg.Add(n)
+	first.open = &open
+	open.Add(1)
 	go work(0, first) // die Index-Verbindung gehört jetzt Worker 0
 	for i := 1; i < n; i++ {
-		go work(i, &worker{key: first.key})
+		go work(i, &worker{key: first.key, open: &open})
 	}
 	wg.Wait()
 

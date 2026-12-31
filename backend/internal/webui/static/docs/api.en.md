@@ -74,7 +74,7 @@ Errors come with a matching HTTP status, a short text and a code:
 | 413 | file too large |
 | 422 | invalid input |
 | 429 | too many sign-in attempts |
-| 503 | service not available right now |
+| 503 | service or database not available right now |
 
 Common codes for actions on jobs and settings:
 
@@ -91,6 +91,7 @@ Common codes for actions on jobs and settings:
 | `unknown_kind` | 400 | `kind` is neither `movie`, `tv` nor empty |
 | `unknown_candidate` | 400 | the TMDB match is not one of the job's candidates |
 | `import_format` | 400 | the imported file is not a SFDockL settings file |
+| `busy` | 503 | the database is not answering right now, try again in a moment |
 | `unavailable` | 503 | test button for a service that is not running right now |
 | `check_fields` | 422 | invalid input, details in `fields` |
 
@@ -164,6 +165,7 @@ A job has these fields, among others:
 | `bytes_total`, `bytes_done` | size and progress in bytes |
 | `files_total`, `files_done` | number of files |
 | `speed`, `eta`, `conns` | bytes per second, remaining time in seconds, open connections (only while downloading) |
+| `conn_wait` | `true` while the download waits for its first free connection |
 | `error`, `error_kind` | error text (German) and error type, see [FAQ](faq.md#error-messages) |
 | `attempts`, `next_try` | attempts so far and time of the next one |
 | `target` | target folder inside the container |

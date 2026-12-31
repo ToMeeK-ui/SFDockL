@@ -334,7 +334,7 @@ Nach dem Einsortieren von Hand bietet SFDockL **Regel übernehmen** an: Download
 - **Gepackt**: Jeder RAR-Teil wird gegen das Original geprüft, ohne zu entpacken. Praktisch, wenn du Releases gepackt liegen lässt (Kategorie mit „Nicht entpacken“), weil dein Player sie direkt abspielt.
 - **Entpackt**: Liegt der Release schon entpackt auf dem Server, wird der Inhalt (z. B. die `.mkv`) gegen die CRC aus srrDB geprüft.
 - **Unvollständig**: Fehlen Archiv-Teile, die es beim Original gibt, steht das im Protokoll und als Hinweis „Unvollständig“ an der Karte.
-- **Abweichung**: Eine Datei mit falscher Größe oder CRC wird neu geladen wie bei einer falschen SFV-Prüfsumme.
+- **Abweichung**: Eine Datei mit falscher Größe oder CRC wird neu geladen wie bei einer falschen SFV-Prüfsumme. Hat sie schon auf dem Server die falsche Größe, lädt SFDockL sie nicht noch einmal, denn es käme dieselbe.
 - **Anders gepackt**: Hat der Uploader neu gepackt, passt srrDB nicht zu den Teilen. Stimmen sie mit der SFV oder SFDL überein (oder weichen die Größen der meisten Teile ab), prüft SFDockL wie bisher. Es wird dann nichts unnötig neu geladen.
 - **NFO und SFV nachholen**: Fehlen sie im Download, holt SFDockL sie von srrDB, außer das Aufräumen würde sie ohnehin löschen.
 
@@ -645,7 +645,7 @@ Dateien ohne Prüfsumme werden übersprungen. Beim Entpacken wird die CRC in RAR
 
 | Einstellung | Standard | Bedeutung |
 |---|---|---|
-| Verbindungen gesamt | 6 | über alle Downloads zusammen |
+| Verbindungen gesamt | 6 | über alle Downloads zusammen. Sind alle belegt, wartet ein neuer Download, bis ein anderer eine Datei fertig hat und ihm eine Verbindung abgibt. |
 | Verbindungen je Download | 3 | |
 | Verbindungen je Server | 0 | über alle Downloads vom selben Server zusammen, 0 = unbegrenzt; viele Server erlauben nur 2–3 Logins |
 

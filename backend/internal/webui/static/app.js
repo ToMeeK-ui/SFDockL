@@ -644,6 +644,7 @@ function jobMeta(j) {
     if (j.eta) parts.push(html`<span>${th("job.eta", { time: html`<b>${duration(j.eta)}</b>` })}</span>`);
     if (j.conns) parts.push(html`<span>${t(j.conns === 1 ? "job.conns_one" : "job.conns", { n: j.conns })}</span>`);
   }
+  if (j.conn_wait) parts.push(html`<span>${t("job.conn_wait")}</span>`);
   if (j.files_total) parts.push(html`<span>${t("job.files", { done: j.files_done, total: j.files_total })}</span>`);
   if (j.category && !sortOn()) parts.push(html`<span>${icon("folder")} ${j.category}</span>`);
   if (j.priority) parts.push(html`<span>${t("job.priority", { p: `${j.priority > 0 ? "+" : ""}${j.priority}` })}</span>`);

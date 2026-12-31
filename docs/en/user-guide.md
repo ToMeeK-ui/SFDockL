@@ -332,7 +332,7 @@ After sorting by hand, SFDockL offers **Use as rule**: downloads from this uploa
 - **Packed**: every RAR part is checked against the original without extracting. Handy if you keep releases packed (category with “Don't extract”) because your player plays them directly.
 - **Extracted**: if the release is already extracted on the server, the content (e.g. the `.mkv`) is checked against the CRC from srrDB.
 - **Incomplete**: if archive parts of the original are missing, the log says so and the card shows “Incomplete”.
-- **Differs**: a file with the wrong size or CRC is downloaded again, just like with a wrong SFV checksum.
+- **Differs**: a file with the wrong size or CRC is downloaded again, just like with a wrong SFV checksum. If it already has the wrong size on the server, SFDockL does not download it again, as it would get the same file.
 - **Packed differently**: if the uploader repacked the release, srrDB doesn't match the parts. If they match the SFV or SFDL (or most parts differ in size), SFDockL checks as before, so nothing is downloaded again for no reason.
 - **Restore NFO and SFV**: if they are missing from the download, SFDockL fetches them from srrDB, unless cleanup would delete them anyway.
 
@@ -643,7 +643,7 @@ Files without a checksum are skipped. Extracting checks the CRC in RAR archives 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Connections in total | 6 | across all downloads |
+| Connections in total | 6 | across all downloads. If all are in use, a new download waits until another one finishes a file and hands over a connection. |
 | Connections per download | 3 | |
 | Connections per server | 0 | across all downloads from the same server, 0 = unlimited; many servers allow only 2–3 logins |
 

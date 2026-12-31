@@ -12,6 +12,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ToMeeK-ui/SFDockL/backend/internal/secret"
@@ -23,8 +25,12 @@ var ErrNotFound = errors.New("not found")
 
 // Store ist die Datenbank.
 type Store struct {
-	db  *sql.DB
+	db  *sql.DB // schreibt, genau eine Verbindung
+	rd  *sql.DB // liest nur: Ein hängender Schreibvorgang hält die Oberfläche nicht auf (WAL)
 	box *secret.Box
+
+	bg    sync.WaitGroup // Schreibvorgänge aus later
+	later atomic.Bool    // einer davon läuft
 }
 
 // Open öffnet (oder erzeugt) die Datenbank und bringt das Schema auf den neuesten Stand.
@@ -51,11 +57,34 @@ func Open(path string, box *secret.Box) (*Store, error) {
 		db.Close()
 		return nil, fmt.Errorf("encrypting database: %w", err)
 	}
+	q = url.Values{"_pragma": {"busy_timeout(10000)", "query_only(1)"}}
+	if s.rd, err = sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?"+q.Encode()); err != nil {
+		db.Close()
+		return nil, err
+	}
+	s.rd.SetMaxOpenConns(4)
 	return s, nil
 }
 
 // Close schließt die Datenbank.
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error {
+	s.bg.Wait()
+	return errors.Join(s.rd.Close(), s.db.Close())
+}
+
+// execLater schreibt Nebensächliches („zuletzt gesehen“), ohne dass der Aufrufer wartet.
+// Läuft schon so ein Vorgang, entfällt der neue, der nächste Aufruf holt ihn nach.
+func (s *Store) execLater(query string, args ...any) {
+	if !s.later.CompareAndSwap(false, true) {
+		return
+	}
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		defer s.later.Store(false)
+		_, _ = s.db.ExecContext(context.Background(), query, args...)
+	}()
+}
 
 // Ping prüft die Datenbank (Healthcheck).
 func (s *Store) Ping(ctx context.Context) error { return s.db.PingContext(ctx) }
@@ -299,7 +328,7 @@ func T(sec int64) time.Time {
 // GetSetting liest einen Wert (ErrNotFound, wenn er fehlt).
 func (s *Store) GetSetting(ctx context.Context, key string) (string, error) {
 	var v string
-	err := s.db.QueryRowContext(ctx, "SELECT value FROM setting WHERE key=?", key).Scan(&v)
+	err := s.rd.QueryRowContext(ctx, "SELECT value FROM setting WHERE key=?", key).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", ErrNotFound
 	}

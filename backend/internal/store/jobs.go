@@ -149,7 +149,7 @@ VALUES(?,?,?,(SELECT COALESCE(MAX(position),0)+1 FROM job),?,?,?,?,?,?,?,?,?,?)`
 
 // Job liest einen Job.
 func (s *Store) Job(ctx context.Context, id int64) (*Job, error) {
-	j, err := scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE id=?", id))
+	j, err := scanJob(s.rd.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE id=?", id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -160,7 +160,7 @@ func (s *Store) Job(ctx context.Context, id int64) (*Job, error) {
 func (s *Store) JobSFDL(ctx context.Context, id int64) ([]byte, string, error) {
 	var blob []byte
 	var pass string
-	err := s.db.QueryRowContext(ctx, "SELECT sfdl, sfdl_pass FROM job WHERE id=?", id).Scan(&blob, &pass)
+	err := s.rd.QueryRowContext(ctx, "SELECT sfdl, sfdl_pass FROM job WHERE id=?", id).Scan(&blob, &pass)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, "", ErrNotFound
 	}
@@ -219,7 +219,7 @@ func (s *Store) Jobs(ctx context.Context, f JobFilter) ([]*Job, error) {
 		f.Limit = 500
 	}
 	args = append(args, f.Limit, f.Offset)
-	rows, err := s.db.QueryContext(ctx, "SELECT "+jobCols+" FROM job WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?", args...)
+	rows, err := s.rd.QueryContext(ctx, "SELECT "+jobCols+" FROM job WHERE "+where+" ORDER BY "+order+" LIMIT ? OFFSET ?", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +265,7 @@ func (s *Store) HistoryStats(ctx context.Context, f JobFilter, now time.Time) (*
 	f.Finished = true
 	where, args := f.where()
 	st := &HistoryStats{}
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*),
+	err := s.rd.QueryRowContext(ctx, `SELECT COUNT(*),
   COALESCE(SUM(status='done'),0), COALESCE(SUM(status='failed'),0), COALESCE(SUM(status='canceled'),0),
   COALESCE(SUM(CASE WHEN status='done' THEN bytes_total END),0),
   COALESCE(SUM(CASE WHEN status='done' THEN dl_bytes END),0), COALESCE(SUM(CASE WHEN status='done' THEN dl_ms END),0),
@@ -286,7 +286,7 @@ FROM job WHERE `+where, args...).Scan(&st.Count, &st.Done, &st.Failed, &st.Cance
 	}
 	f.Since = first
 	where, args = f.where()
-	rows, err := s.db.QueryContext(ctx, "SELECT finished, bytes_total FROM job WHERE "+where+" AND status='done'", args...)
+	rows, err := s.rd.QueryContext(ctx, "SELECT finished, bytes_total FROM job WHERE "+where+" AND status='done'", args...)
 	if err != nil {
 		return nil, err
 	}
@@ -307,7 +307,7 @@ FROM job WHERE `+where, args...).Scan(&st.Count, &st.Done, &st.Failed, &st.Cance
 // medianSpeed liefert den Median von dl_bytes/dl_ms je fertigem Download
 // (Bytes/s), 0 ohne Messung.
 func (s *Store) medianSpeed(ctx context.Context, where string, args []any) (float64, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT dl_bytes, dl_ms FROM job WHERE "+where+
+	rows, err := s.rd.QueryContext(ctx, "SELECT dl_bytes, dl_ms FROM job WHERE "+where+
 		" AND status='done' AND dl_bytes>0 AND dl_ms>0", args...)
 	if err != nil {
 		return 0, err
@@ -339,7 +339,7 @@ func likeEscape(s string) string {
 
 // FindByHash sucht einen Job mit derselben SFDL (für Doppel-Erkennung).
 func (s *Store) FindByHash(ctx context.Context, hash string) (*Job, error) {
-	j, err := scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE sfdl_hash=? ORDER BY id DESC LIMIT 1", hash))
+	j, err := scanJob(s.rd.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE sfdl_hash=? ORDER BY id DESC LIMIT 1", hash))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -348,7 +348,7 @@ func (s *Store) FindByHash(ctx context.Context, hash string) (*Job, error) {
 
 // FindDoneByName sucht einen fertigen Job mit gleichem Namen (schon einmal geladen?).
 func (s *Store) FindDoneByName(ctx context.Context, name string) (*Job, error) {
-	j, err := scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE status='done' AND name=? COLLATE NOCASE ORDER BY id DESC LIMIT 1", name))
+	j, err := scanJob(s.rd.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE status='done' AND name=? COLLATE NOCASE ORDER BY id DESC LIMIT 1", name))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -358,7 +358,7 @@ func (s *Store) FindDoneByName(ctx context.Context, name string) (*Job, error) {
 // FindOpenByName sucht einen noch offenen Job (wartet, lädt, pausiert, zu prüfen) mit gleichem Namen.
 // Fertige, fehlgeschlagene und abgebrochene zählen nicht.
 func (s *Store) FindOpenByName(ctx context.Context, name string) (*Job, error) {
-	j, err := scanJob(s.db.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE status IN ('queued','running','waiting','paused','review') AND name=? COLLATE NOCASE ORDER BY id DESC LIMIT 1", name))
+	j, err := scanJob(s.rd.QueryRowContext(ctx, "SELECT "+jobCols+" FROM job WHERE status IN ('queued','running','waiting','paused','review') AND name=? COLLATE NOCASE ORDER BY id DESC LIMIT 1", name))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -397,7 +397,7 @@ func (s *Store) rememberUploader(ctx context.Context, name string) error {
 
 // Uploaders liefert die bekannten Namen, zuletzt genutzte zuerst.
 func (s *Store) Uploaders(ctx context.Context) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT name FROM uploader ORDER BY used DESC, name")
+	rows, err := s.rd.QueryContext(ctx, "SELECT name FROM uploader ORDER BY used DESC, name")
 	if err != nil {
 		return nil, err
 	}
@@ -543,7 +543,7 @@ func b2i(b bool) int {
 
 // Files liefert die Dateien eines Jobs.
 func (s *Store) Files(ctx context.Context, jobID int64) ([]File, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,job_id,path,rel,size,hash_type,hash,package,status,bytes_done,attempts,selected,error FROM file WHERE job_id=? ORDER BY rel", jobID)
+	rows, err := s.rd.QueryContext(ctx, "SELECT id,job_id,path,rel,size,hash_type,hash,package,status,bytes_done,attempts,selected,error FROM file WHERE job_id=? ORDER BY rel", jobID)
 	if err != nil {
 		return nil, err
 	}
@@ -656,7 +656,7 @@ func (s *Store) AddLog(ctx context.Context, jobID int64, level, msg, ref string)
 
 // Logs liefert das Log eines Jobs (älteste zuerst).
 func (s *Store) Logs(ctx context.Context, jobID int64) ([]LogEntry, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,job_id,ts,level,msg,ref FROM job_log WHERE job_id=? ORDER BY id DESC LIMIT ?", jobID, maxLogPerJob)
+	rows, err := s.rd.QueryContext(ctx, "SELECT id,job_id,ts,level,msg,ref FROM job_log WHERE job_id=? ORDER BY id DESC LIMIT ?", jobID, maxLogPerJob)
 	if err != nil {
 		return nil, err
 	}

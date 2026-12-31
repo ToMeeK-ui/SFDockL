@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -113,30 +114,47 @@ func who(r *http.Request) *principal {
 	return p
 }
 
-// authenticate liest Sitzungs-Cookie oder API-Key.
-func (s *Server) authenticate(r *http.Request) *principal {
+// authenticate liest Sitzungs-Cookie oder API-Key. Nicht angemeldet = nil ohne Fehler,
+// ein Fehler heißt: Die Datenbank antwortet gerade nicht.
+func (s *Server) authenticate(r *http.Request) (*principal, error) {
 	ctx := r.Context()
 	if k := apiKeyFrom(r); k != "" {
 		key, err := s.st.APIKeyByHash(ctx, sha(k))
 		if err != nil {
-			return nil
+			return nil, realErr(err)
 		}
-		return &principal{key: key}
+		return &principal{key: key}, nil
 	}
 	c, err := r.Cookie(cookieName)
 	if err != nil || c.Value == "" {
-		return nil
+		return nil, nil
 	}
 	days := s.m.Settings().Security.SessionDays
 	se, err := s.st.SessionByHash(ctx, sha(c.Value), time.Duration(days)*24*time.Hour)
 	if err != nil {
-		return nil
+		return nil, realErr(err)
 	}
 	u, err := s.st.UserByID(ctx, se.UserID)
 	if err != nil {
+		return nil, realErr(err)
+	}
+	return &principal{user: u, session: se}, nil
+}
+
+// realErr lässt „gibt es nicht“ weg: Das ist keine Störung, sondern eine ungültige Anmeldung.
+func realErr(err error) error {
+	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
-	return &principal{user: u, session: se}
+	return err
+}
+
+// busy meldet, dass die Anmeldung gerade nicht geprüft werden kann. Kein 401: Sonst fliegt man aus der Oberfläche.
+func (s *Server) busy(w http.ResponseWriter, err error) {
+	if !errors.Is(err, context.Canceled) { // sonst ist nur der Browser gegangen
+		s.log.Warn("Database not answering", "err", err)
+	}
+	fail(w, http.StatusServiceUnavailable, "busy")
 }
 
 func apiKeyFrom(r *http.Request) string {
@@ -152,7 +170,11 @@ func apiKeyFrom(r *http.Request) string {
 // require schützt einen Handler: angemeldet, passendes Recht, CSRF bei Sitzungen.
 func (s *Server) require(scope string, h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		p := s.authenticate(r)
+		p, err := s.authenticate(r)
+		if err != nil {
+			s.busy(w, err)
+			return
+		}
 		if p == nil {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return

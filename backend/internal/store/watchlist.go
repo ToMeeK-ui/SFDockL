@@ -76,7 +76,7 @@ func (s *Store) AddShow(ctx context.Context, w *WatchShow) error {
 
 // Shows liefert die Watchlist, nach Titel sortiert.
 func (s *Store) Shows(ctx context.Context) ([]*WatchShow, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+showCols+` FROM watch_show ORDER BY title COLLATE NOCASE`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+showCols+` FROM watch_show ORDER BY title COLLATE NOCASE`)
 	if err != nil {
 		return nil, err
 	}
@@ -94,7 +94,7 @@ func (s *Store) Shows(ctx context.Context) ([]*WatchShow, error) {
 
 // Show liefert eine Serie.
 func (s *Store) Show(ctx context.Context, id int64) (*WatchShow, error) {
-	w, err := scanShow(s.db.QueryRowContext(ctx, `SELECT `+showCols+` FROM watch_show WHERE id=?`, id))
+	w, err := scanShow(s.rd.QueryRowContext(ctx, `SELECT `+showCols+` FROM watch_show WHERE id=?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -155,7 +155,7 @@ func (s *Store) AddReleases(ctx context.Context, list []WatchRelease) ([]WatchRe
 
 // KnownReleases liefert die schon gespeicherten xREL-IDs einer Serie (Schlüssel „p2p:id“ bzw. „scene:id“).
 func (s *Store) KnownReleases(ctx context.Context, showID int64) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT p2p, xrel_id FROM watch_release WHERE show_id=?`, showID)
+	rows, err := s.rd.QueryContext(ctx, `SELECT p2p, xrel_id FROM watch_release WHERE show_id=?`, showID)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func ReleaseKey(p2p bool, id string) string {
 
 // Releases liefert alle gespeicherten Releases einer Serie.
 func (s *Store) Releases(ctx context.Context, showID int64) ([]WatchRelease, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT show_id,xrel_id,p2p,dirname,season,episode,res,lang,link,size_mb,time
+	rows, err := s.rd.QueryContext(ctx, `SELECT show_id,xrel_id,p2p,dirname,season,episode,res,lang,link,size_mb,time
 		FROM watch_release WHERE show_id=? ORDER BY season, episode, time`, showID)
 	if err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ type JobRef struct {
 
 // JobRefs liefert alle Jobs, die geladen sind oder noch geladen werden (ohne Fehler und Abbrüche).
 func (s *Store) JobRefs(ctx context.Context) ([]JobRef, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, status, xrel FROM job WHERE status NOT IN (?, ?)`, StatusFailed, StatusCanceled)
+	rows, err := s.rd.QueryContext(ctx, `SELECT id, name, status, xrel FROM job WHERE status NOT IN (?, ?)`, StatusFailed, StatusCanceled)
 	if err != nil {
 		return nil, err
 	}

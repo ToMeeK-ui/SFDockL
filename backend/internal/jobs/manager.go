@@ -91,6 +91,7 @@ type run struct {
 	bytes       atomic.Int64 // erledigte Bytes (inkl. vorher vorhandener)
 	files       atomic.Int64 // fertige Dateien
 	conns       atomic.Int32
+	connWait    atomic.Bool  // wartet auf die erste freie Verbindung
 	loaded      atomic.Int64 // in diesem Lauf wirklich übertragene Bytes (Speedreport)
 	speed       atomic.Int64 // Bytes/s, geglättet
 	lastBytes   int64
@@ -775,7 +776,9 @@ type View struct {
 	*store.Job
 	Speed int64 `json:"speed"` // Bytes/s
 	Conns int   `json:"conns"`
-	ETA   int64 `json:"eta"` // Sekunden, 0 = unbekannt
+	// ConnWait: wartet auf die erste freie Verbindung, andere Downloads belegen alle.
+	ConnWait bool  `json:"conn_wait,omitempty"`
+	ETA      int64 `json:"eta"` // Sekunden, 0 = unbekannt
 	// Nur beim Entpacken: geschriebene Bytes, geschätzte Gesamtmenge, Bytes/s.
 	ExtDone  int64 `json:"ext_done,omitempty"`
 	ExtTotal int64 `json:"ext_total,omitempty"`
@@ -806,7 +809,7 @@ func (m *Manager) View(j *store.Job) View {
 		v.MoveDone, v.MoveTotal, v.MoveSpeed, v.ETA = mp.values()
 	}
 	if r != nil {
-		v.Speed, v.Conns = r.speed.Load(), int(r.conns.Load())
+		v.Speed, v.Conns, v.ConnWait = r.speed.Load(), int(r.conns.Load()), r.connWait.Load()
 		j.BytesDone = max(j.BytesDone, r.bytes.Load())
 		j.FilesDone = max(j.FilesDone, int(r.files.Load()))
 		if v.Speed > 0 && j.BytesTotal > j.BytesDone {
@@ -911,22 +914,34 @@ func (m *Manager) srvSem(key string) *sem {
 }
 
 // acquireConn holt erst einen Platz beim Server, dann einen insgesamt.
-// onWait (optional) läuft einmal, wenn beim Server gerade alles belegt ist.
-func (m *Manager) acquireConn(ctx context.Context, key string, onWait func()) error {
+// first: Der Job hat noch gar keine Verbindung. Er kommt vor allen dran, die schon laden.
+// onWait (optional) läuft, wenn alles belegt ist: beim Server (total false) oder insgesamt (total true).
+func (m *Manager) acquireConn(ctx context.Context, key string, first bool, onWait func(total bool)) error {
 	x := m.srvSem(key)
-	if !x.tryAcquire() {
+	if !x.tryAcquire(first) {
 		if onWait != nil {
-			onWait()
+			onWait(false)
 		}
-		if err := x.acquire(ctx); err != nil {
+		if err := x.acquire(ctx, first); err != nil {
 			return err
 		}
 	}
-	if err := m.conns.acquire(ctx); err != nil {
-		x.release()
-		return err
+	if !m.conns.tryAcquire(first) {
+		if onWait != nil {
+			onWait(true)
+		}
+		if err := m.conns.acquire(ctx, first); err != nil {
+			x.release()
+			return err
+		}
 	}
 	return nil
+}
+
+// connWanted meldet, ob ein Job ohne Verbindung auf einen Platz wartet, den eine Verbindung
+// zu diesem Server frei machen würde.
+func (m *Manager) connWanted(key string) bool {
+	return m.conns.starved() || m.srvSem(key).starved()
 }
 
 func (m *Manager) releaseConn(key string) {
@@ -937,11 +952,15 @@ func (m *Manager) releaseConn(key string) {
 // --- Verbindungs-Semaphore mit änderbarer Größe ---
 
 type sem struct {
-	mu   sync.Mutex
-	cond *sync.Cond
-	n    int
-	max  int
+	mu    sync.Mutex
+	cond  *sync.Cond
+	n     int
+	max   int
+	first int // so viele Jobs warten auf ihre erste Verbindung, sie haben Vorrang
 }
+
+// full: Für diesen Aufrufer ist gerade kein Platz frei (mu gehalten).
+func (s *sem) full(first bool) bool { return s.n >= s.max || (!first && s.first > 0) }
 
 func newSem(n int) *sem {
 	s := &sem{max: max(n, 1)}
@@ -957,13 +976,17 @@ func (s *sem) setMax(n int) {
 }
 
 // acquire wartet auf einen freien Platz oder das Ende von ctx.
-func (s *sem) acquire(ctx context.Context) error {
+func (s *sem) acquire(ctx context.Context, first bool) error {
 	// Lock kurz nehmen: sonst geht der Weckruf verloren, wenn er zwischen Prüfung und Wait kommt.
 	stop := context.AfterFunc(ctx, func() { s.mu.Lock(); s.mu.Unlock(); s.cond.Broadcast() }) //lint:ignore SA2001 leere Sektion mit Absicht (siehe oben)
 	defer stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for s.n >= s.max {
+	if first {
+		s.first++
+		defer func() { s.first--; s.cond.Broadcast() }()
+	}
+	for s.full(first) {
 		if ctx.Err() != nil {
 			return context.Cause(ctx)
 		}
@@ -977,10 +1000,10 @@ func (s *sem) acquire(ctx context.Context) error {
 }
 
 // tryAcquire nimmt einen Platz, wenn sofort einer frei ist.
-func (s *sem) tryAcquire() bool {
+func (s *sem) tryAcquire(first bool) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.n >= s.max {
+	if s.full(first) {
 		return false
 	}
 	s.n++
@@ -991,5 +1014,18 @@ func (s *sem) release() {
 	s.mu.Lock()
 	s.n--
 	s.mu.Unlock()
-	s.cond.Signal()
+	s.cond.Broadcast() // nicht Signal: Der Geweckte könnte einer ohne Vorrang sein
+}
+
+func (s *sem) starved() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.first > 0
+}
+
+// usage liefert belegte und erlaubte Plätze.
+func (s *sem) usage() (n, limit int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.n, s.max
 }

@@ -30,7 +30,12 @@ func (s *Server) authState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"setup": n == 0, "version": s.version}
-	if p := s.authenticate(r); p != nil && p.user != nil {
+	p, err := s.authenticate(r)
+	if err != nil {
+		s.busy(w, err)
+		return
+	}
+	if p != nil && p.user != nil {
 		out["user"] = p.user.Name
 		out["csrf"] = p.session.CSRF
 	}
@@ -152,7 +157,11 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
-	p := s.authenticate(r)
+	p, err := s.authenticate(r)
+	if err != nil {
+		s.busy(w, err)
+		return
+	}
 	if p != nil && p.session != nil {
 		if subtle.ConstantTimeCompare([]byte(r.Header.Get(csrfHeader)), []byte(p.session.CSRF)) != 1 {
 			fail(w, http.StatusForbidden, "csrf")

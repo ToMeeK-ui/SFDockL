@@ -74,7 +74,7 @@ Fehler kommen mit passendem HTTP-Status, einem kurzen Text und einem Code:
 | 413 | Datei zu groß |
 | 422 | Eingabe ungültig |
 | 429 | zu viele Anmeldeversuche |
-| 503 | Dienst gerade nicht verfügbar |
+| 503 | Dienst oder Datenbank gerade nicht verfügbar |
 
 Häufige Codes bei Aktionen an Jobs und Einstellungen:
 
@@ -91,6 +91,7 @@ Häufige Codes bei Aktionen an Jobs und Einstellungen:
 | `unknown_kind` | 400 | `kind` ist weder `movie`, `tv` noch leer |
 | `unknown_candidate` | 400 | der TMDB-Treffer gehört nicht zu den Kandidaten des Jobs |
 | `import_format` | 400 | die Datei beim Import ist keine Einstellungs-Datei von SFDockL |
+| `busy` | 503 | die Datenbank antwortet gerade nicht, gleich noch einmal versuchen |
 | `unavailable` | 503 | Test-Knopf für einen Dienst, der gerade nicht läuft |
 | `check_fields` | 422 | Eingabe ungültig, Einzelheiten in `fields` |
 
@@ -164,6 +165,7 @@ Ein Job hat unter anderem diese Felder:
 | `bytes_total`, `bytes_done` | Größe und Fortschritt in Byte |
 | `files_total`, `files_done` | Anzahl Dateien |
 | `speed`, `eta`, `conns` | Bytes pro Sekunde, Restzeit in Sekunden, offene Verbindungen (nur beim Laden) |
+| `conn_wait` | `true`, solange der Download auf seine erste freie Verbindung wartet |
 | `error`, `error_kind` | Fehlertext und Fehlerart, siehe [FAQ](faq.md#fehlermeldungen) |
 | `attempts`, `next_try` | Versuche bisher und Zeitpunkt des nächsten |
 | `target` | Zielordner im Container |

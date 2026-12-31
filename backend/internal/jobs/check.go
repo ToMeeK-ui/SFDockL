@@ -28,10 +28,13 @@ import (
 // Weicht eine Datei von srrDB ab, passt aber zur SFDL bzw. SFV, hat der Uploader anders gepackt:
 // Die Datei ist in Ordnung, nur eben nicht wie das Original. Weichen die Größen der meisten
 // Archiv-Teile ab, wird srrDB für diesen Download gar nicht verwendet.
-func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File, error) {
+//
+// reload ist der Teil von bad, bei dem neues Laden helfen kann. Ist eine Datei genau so groß wie auf
+// dem Server, aber nicht wie das Original, käme nur wieder dieselbe.
+func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) (bad, reload []*store.File, err error) {
 	files, err := m.st.Files(ctx, j.ID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	sfv := m.sfvSums(j)
 	scene := m.sceneIndexFor(ctx, j, m.Settings())
@@ -41,7 +44,6 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 		scene = nil
 	}
 	t0 := time.Now()
-	var bad []*store.File
 	var ok, none, sceneOK, sceneBad, other int
 	check := func(f *store.File, want verify.Sum) (good bool, got string, skip bool, err error) {
 		local, err := fsutil.Join(j.WorkDir, f.Rel)
@@ -83,7 +85,7 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 				got = fmt.Sprintf("size %d instead of %d", size, sf.Size)
 			} else {
 				if good, got, skip, err = check(f, want); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 			}
 			if good || skip {
@@ -94,7 +96,7 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 			if altSrc != "" {
 				good2, _, skip2, err := check(f, alt)
 				if err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				if good2 && !skip2 {
 					m.debugf(j.ID, "%s: differs from srrDB (%s), but matches %s: packed differently", path.Base(f.Rel), got, altSrc)
@@ -103,7 +105,12 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 					continue
 				}
 			}
-			m.note(j.ID, "warn", i18n.R("jl.checksum_bad", "file", path.Base(f.Rel)))
+			if size := fileSize(j, f); f.Size > 0 && size == f.Size && sf.Size > 0 && size != sf.Size {
+				m.note(j.ID, "warn", i18n.R("jl.server_size", "file", path.Base(f.Rel), "got", size, "want", sf.Size))
+			} else {
+				m.note(j.ID, "warn", i18n.R("jl.checksum_bad", "file", path.Base(f.Rel)))
+				reload = append(reload, f)
+			}
 			m.debugf(j.ID, "%s: CRC from srrDB expected %s, got %s", path.Base(f.Rel), sf.CRC, got)
 			bad = append(bad, f)
 			sceneBad++
@@ -115,7 +122,7 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 		}
 		good, got, skip, err := check(f, alt)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if skip {
 			none++
@@ -128,11 +135,12 @@ func (m *Manager) verifyFiles(ctx context.Context, j *store.Job) ([]*store.File,
 		m.note(j.ID, "warn", i18n.R("jl.checksum_bad", "file", path.Base(f.Rel)))
 		m.debugf(j.ID, "%s: %s from %s expected %s, got %s", path.Base(f.Rel), alt.Type, altSrc, alt.Value, got)
 		bad = append(bad, f)
+		reload = append(reload, f)
 	}
 	m.note(j.ID, "info", i18n.R("jl.verified", "ok", ok, "bad", len(bad), "none", none))
 	m.finishScene(ctx, j, scene, sceneOK, sceneBad, other)
 	m.debugf(j.ID, "Verifying took %s", time.Since(t0).Round(time.Millisecond))
-	return bad, nil
+	return bad, reload, nil
 }
 
 // fileSize: Größe der geladenen Datei (-1 = nicht lesbar).
@@ -210,7 +218,7 @@ func (m *Manager) verifyStep(ctx context.Context, j *store.Job, r *run) error {
 	defer m.forgetScene(j.ID)
 	for round := 0; ; round++ {
 		m.setStep(ctx, j, r, StepVerify)
-		bad, err := m.verifyFiles(ctx, j)
+		bad, reload, err := m.verifyFiles(ctx, j)
 		if err != nil {
 			return err
 		}
@@ -218,11 +226,11 @@ func (m *Manager) verifyStep(ctx context.Context, j *store.Job, r *run) error {
 			m.restoreScene(ctx, j, s)
 			return nil
 		}
-		if round >= s.Verify.Retries {
+		if round >= s.Verify.Retries || len(reload) == 0 {
 			return withRef(KindVerify, i18n.R("jerr.bad_files", "count", len(bad)))
 		}
-		m.note(j.ID, "warn", i18n.R("jl.reload_bad", "count", len(bad), "round", round+1, "rounds", s.Verify.Retries))
-		for _, f := range bad {
+		m.note(j.ID, "warn", i18n.R("jl.reload_bad", "count", len(reload), "round", round+1, "rounds", s.Verify.Retries))
+		for _, f := range reload {
 			if local, err := fsutil.Join(j.WorkDir, f.Rel); err == nil {
 				if err := os.Remove(local); err != nil && !errors.Is(err, fs.ErrNotExist) {
 					return withKind(ftpdl.KindLocalIO, err)

@@ -24,7 +24,7 @@ type Password struct {
 
 // Passwords liefert alle Passwörter in Reihenfolge.
 func (s *Store) Passwords(ctx context.Context) ([]Password, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,value,note,position,hits,last_used FROM sfdl_password ORDER BY position, id")
+	rows, err := s.rd.QueryContext(ctx, "SELECT id,value,note,position,hits,last_used FROM sfdl_password ORDER BY position, id")
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (s *Store) PasswordsFor(ctx context.Context, uploader string) ([]Password, 
 		return list, err
 	}
 	var hint int64
-	_ = s.db.QueryRowContext(ctx, "SELECT password_id FROM uploader_password WHERE uploader=?", uploader).Scan(&hint)
+	_ = s.rd.QueryRowContext(ctx, "SELECT password_id FROM uploader_password WHERE uploader=?", uploader).Scan(&hint)
 	for i, p := range list {
 		if p.ID == hint && i > 0 {
 			list = append([]Password{p}, append(list[:i:i], list[i+1:]...)...)
@@ -146,7 +146,7 @@ type User struct {
 // UserCount zählt die Benutzer (0 = Ersteinrichtung nötig).
 func (s *Store) UserCount(ctx context.Context) (int, error) {
 	var n int
-	err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM user").Scan(&n)
+	err := s.rd.QueryRowContext(ctx, "SELECT COUNT(*) FROM user").Scan(&n)
 	return n, err
 }
 
@@ -170,7 +170,7 @@ func (s *Store) CreateUser(ctx context.Context, name, pwHash string) (*User, err
 // UserByName sucht einen Benutzer.
 func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 	var u User
-	err := s.db.QueryRowContext(ctx, "SELECT id,name,pw_hash FROM user WHERE name=?", name).Scan(&u.ID, &u.Name, &u.PWHash)
+	err := s.rd.QueryRowContext(ctx, "SELECT id,name,pw_hash FROM user WHERE name=?", name).Scan(&u.ID, &u.Name, &u.PWHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -180,7 +180,7 @@ func (s *Store) UserByName(ctx context.Context, name string) (*User, error) {
 // UserByID sucht einen Benutzer.
 func (s *Store) UserByID(ctx context.Context, id int64) (*User, error) {
 	var u User
-	err := s.db.QueryRowContext(ctx, "SELECT id,name,pw_hash FROM user WHERE id=?", id).Scan(&u.ID, &u.Name, &u.PWHash)
+	err := s.rd.QueryRowContext(ctx, "SELECT id,name,pw_hash FROM user WHERE id=?", id).Scan(&u.ID, &u.Name, &u.PWHash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -219,7 +219,7 @@ func (s *Store) CreateSession(ctx context.Context, se Session) error {
 func (s *Store) SessionByHash(ctx context.Context, hash string, extend time.Duration) (*Session, error) {
 	var se Session
 	var c, e, l int64
-	err := s.db.QueryRowContext(ctx, "SELECT token_hash,user_id,csrf,created,expires,last_seen,agent,ip FROM session WHERE token_hash=? AND expires>?", hash, now()).
+	err := s.rd.QueryRowContext(ctx, "SELECT token_hash,user_id,csrf,created,expires,last_seen,agent,ip FROM session WHERE token_hash=? AND expires>?", hash, now()).
 		Scan(&se.TokenHash, &se.UserID, &se.CSRF, &c, &e, &l, &se.Agent, &se.IP)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -232,7 +232,7 @@ func (s *Store) SessionByHash(ctx context.Context, hash string, extend time.Dura
 	if time.Since(se.LastSeen) > time.Minute {
 		se.LastSeen = time.Now()
 		se.Expires = se.LastSeen.Add(extend)
-		_, _ = s.db.ExecContext(ctx, "UPDATE session SET last_seen=?, expires=? WHERE token_hash=?", se.LastSeen.Unix(), se.Expires.Unix(), hash)
+		s.execLater("UPDATE session SET last_seen=?, expires=? WHERE token_hash=?", se.LastSeen.Unix(), se.Expires.Unix(), hash)
 	}
 	return &se, nil
 }
@@ -279,7 +279,7 @@ func (s *Store) CreateAPIKey(ctx context.Context, name, prefix, hash, scope stri
 
 // APIKeys listet alle Keys.
 func (s *Store) APIKeys(ctx context.Context) ([]APIKey, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,prefix,scope,created,last_used FROM api_key ORDER BY id")
+	rows, err := s.rd.QueryContext(ctx, "SELECT id,name,prefix,scope,created,last_used FROM api_key ORDER BY id")
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +301,7 @@ func (s *Store) APIKeys(ctx context.Context) ([]APIKey, error) {
 func (s *Store) APIKeyByHash(ctx context.Context, hash string) (*APIKey, error) {
 	var k APIKey
 	var c, l int64
-	err := s.db.QueryRowContext(ctx, "SELECT id,name,prefix,scope,created,last_used FROM api_key WHERE hash=?", hash).Scan(&k.ID, &k.Name, &k.Prefix, &k.Scope, &c, &l)
+	err := s.rd.QueryRowContext(ctx, "SELECT id,name,prefix,scope,created,last_used FROM api_key WHERE hash=?", hash).Scan(&k.ID, &k.Name, &k.Prefix, &k.Scope, &c, &l)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -310,7 +310,7 @@ func (s *Store) APIKeyByHash(ctx context.Context, hash string) (*APIKey, error) 
 	}
 	k.Created, k.LastUsed = T(c), T(l)
 	if time.Since(k.LastUsed) > time.Minute {
-		_, _ = s.db.ExecContext(ctx, "UPDATE api_key SET last_used=? WHERE id=?", now(), k.ID)
+		s.execLater("UPDATE api_key SET last_used=? WHERE id=?", now(), k.ID)
 	}
 	return &k, nil
 }

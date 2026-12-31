@@ -20,7 +20,7 @@ type SavedConn struct {
 
 // Conns liefert alle gespeicherten Verbindungen nach Name.
 func (s *Store) Conns(ctx context.Context) ([]SavedConn, error) {
-	rows, err := s.db.QueryContext(ctx, "SELECT id,name,data,updated FROM ftp_conn ORDER BY name COLLATE NOCASE, id")
+	rows, err := s.rd.QueryContext(ctx, "SELECT id,name,data,updated FROM ftp_conn ORDER BY name COLLATE NOCASE, id")
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func (s *Store) Conn(ctx context.Context, id int64) (SavedConn, error) {
 	var c SavedConn
 	var enc string
 	var upd int64
-	err := s.db.QueryRowContext(ctx, "SELECT id,name,data,updated FROM ftp_conn WHERE id=?", id).Scan(&c.ID, &c.Name, &enc, &upd)
+	err := s.rd.QueryRowContext(ctx, "SELECT id,name,data,updated FROM ftp_conn WHERE id=?", id).Scan(&c.ID, &c.Name, &enc, &upd)
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, ErrNotFound
 	}
